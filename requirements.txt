@@ -1,6 +1,6 @@
 # Pinned for reproducible deploys — a surprise minor bump shouldn't reach prod
 # untested. Bump deliberately and let CI verify.
 python-telegram-bot==22.8
-httpx==0.28.1
+httpx==0.29.0
 python-dotenv==1.2.4
 Pillow==13.0.0
