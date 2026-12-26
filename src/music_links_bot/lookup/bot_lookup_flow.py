@@ -719,6 +719,7 @@ async def _send_track_matches(
             context=context,
             include_channel_button=include_channel_button,
             release_page_url=track.page_url,
+            hub_unavailable=track.hub_unavailable,
             release_kind=track.kind,
             release_format=track.release_format,
         )

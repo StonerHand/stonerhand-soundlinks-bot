@@ -110,7 +110,7 @@ def _kind_id_hub(letter: str):
     def hub(parts: list[str], _query: dict, _kind: str) -> str | None:
         if len(parts) < 2 or not _safe(parts[-1]):
             return None
-        domain = "album.link" if parts[-2].casefold() == "album" else "song.link"
+        domain = "album.link" if "album" in parts[-3:-1] else "song.link"
         return f"https://{domain}/{letter}/{parts[-1]}"
 
     return hub
@@ -144,11 +144,6 @@ def resolve_release_hub_url(
         clean_page_url = cache_key_for_url(str(release_page_url))
         page_parts = [part for part in urlparse(clean_page_url).path.split("/") if part]
         is_apple_origin_page = len(page_parts) >= 2 and page_parts[-2] == "i"
-        if is_apple_origin_page and has_verified_spotify:
-            return canonical_release_hub_url(
-                links["spotify"],
-                release_kind=release_kind,
-            )
         if is_apple_origin_page and set(links) <= {"appleMusic"}:
             return None
         return clean_page_url

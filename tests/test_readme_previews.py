@@ -27,7 +27,7 @@ def test_the_screens_show_what_the_bot_sends(tmp_path):
     assert "Черновик" not in draft.text
     post = previews.channel_post()
     assert post.rows[0] == [("💿 Слушать альбом", True)]
-    assert len(post.rows[1]) == 3
+    assert len(post.rows) == 1
     assert "Kyuss — Gardenia" in (tmp_path / "collection.html").read_text("utf-8")
     for screen in (build() for build in previews.SCREENS.values()):
         assert (previews.ART / screen.art).is_file()

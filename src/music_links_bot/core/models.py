@@ -25,6 +25,9 @@ class TrackMatch:
     album_url: str | None = None
     artist_url: str | None = None
     duration_ms: int | None = None
+    isrc: str | None = None
+    upc: str | None = None
+    hub_unavailable: bool = False
 
     def __post_init__(self) -> None:
         # Spotify's public metadata sometimes returns an SEO page title such

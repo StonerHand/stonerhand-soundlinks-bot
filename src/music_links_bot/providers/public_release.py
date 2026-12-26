@@ -35,7 +35,9 @@ def release_identity(url: str) -> tuple[str, str, str] | None:
     host = normalize_host(parsed.hostname)
     path = parsed.path.rstrip("/")
     if host in {"tidal.com", "listen.tidal.com"}:
-        match = re.fullmatch(r"/(?:browse/)?(track|album)/(\d+)", path)
+        match = re.fullmatch(
+            r"/(?:browse/)?(track|album)/(?:[A-Za-z0-9_-]+/)?(\d+)", path
+        )
         return ("tidal", match[1], match[2]) if match else None
     if host in {"music.yandex.ru", "music.yandex.com"}:
         match = re.fullmatch(r"/(?:album/\d+/)?(track|album)/(\d+)", path)

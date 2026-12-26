@@ -75,7 +75,7 @@ class ReleaseHubTests(unittest.TestCase):
             )
         )
 
-    def test_verified_spotify_repairs_apple_fallback_hub(self) -> None:
+    def test_existing_apple_hub_survives_spotify_enrichment(self) -> None:
         self.assertEqual(
             resolve_release_hub_url(
                 None,
@@ -98,7 +98,7 @@ class ReleaseHubTests(unittest.TestCase):
                     "spotify": "https://open.spotify.com/track/spotify-id",
                 },
             ),
-            "https://song.link/s/spotify-id",
+            "https://song.link/i/456",
         )
 
     def test_mismatched_spotify_type_cannot_create_release_hub(self) -> None:

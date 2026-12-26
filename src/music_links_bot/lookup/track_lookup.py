@@ -328,6 +328,7 @@ async def _lookup_tracks_detailed(
             # and mutate data after the result has already been cached/sent.
             await asyncio.wait_for(
                 asyncio.gather(
+                    _choose_hubs(client, search_client, tracks),
                     _fill_genres(search_client, tracks),
                     _fill_release_metadata(client, search_client, tracks),
                 ),
@@ -353,6 +354,14 @@ def _failure_reason(error: BaseException) -> str:
     from music_links_bot.providers.provider_errors import provider_failure_reason
 
     return provider_failure_reason(error)
+
+
+async def _choose_hubs(client, search_client, tracks):
+    from music_links_bot.providers.hub_choice import HubChoice
+
+    hubs = getattr(client, "hubs", None)
+    if isinstance(hubs, HubChoice):
+        await asyncio.gather(*(hubs.choose(track, search_client) for track in tracks))
 
 
 async def _fill_genres(search_client: SearchClient, tracks: list[TrackMatch]) -> None:

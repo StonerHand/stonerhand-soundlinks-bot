@@ -79,10 +79,10 @@ class BuilderJourneyTests(unittest.TestCase):
         self.assertEqual(select_preset(self.draft, 0), "minimal")
         self.assertEqual(
             selected_platforms(self.draft, self.track, self.order),
-            ["spotify", "appleMusic", "tidal"],
+            [],
         )
         toggle_platform(self.draft, self.track, self.order, 1)
-        self.assertEqual(self.draft["platforms"], ["spotify", "tidal"])
+        self.assertEqual(self.draft["platforms"], ["appleMusic"])
         select_all_platforms(self.draft, self.track, self.order)
         self.assertEqual(self.draft["platforms"], ["spotify", "appleMusic", "tidal"])
 

@@ -74,6 +74,9 @@ class SonglinkClient:
             limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
             timeout=httpx.Timeout(timeout, connect=3.0),
         )
+        from music_links_bot.providers.hub_choice import HubChoice
+
+        self.hubs = HubChoice(self._client)
         self._cache: TTLCache[TrackMatch] = TTLCache()
         self._fallback_cache: TTLCache[TrackMatch] = TTLCache(
             ttl_seconds=FALLBACK_TTL_SECONDS
@@ -81,6 +84,7 @@ class SonglinkClient:
         self._inflight: dict[str, asyncio.Task[TrackMatch]] = {}
 
     async def aclose(self) -> None:
+        await cancel_all(self.hubs.pending)
         await cancel_all(self._inflight)
         await self._client.aclose()
         await self._deezer_client.aclose()
@@ -333,6 +337,8 @@ class SonglinkClient:
             title=title,
             artist=artist,
             links=resolved_links,
+            isrc=str(entity.get("isrc") or "") or None,
+            upc=str(entity.get("upc") or "") or None,
             page_url=page_url,
             release_year=release_year,
             kind=entity_type,
@@ -349,12 +355,38 @@ class SonglinkClient:
 
     def _merge_matches(self, matches: list[TrackMatch]) -> TrackMatch:
         primary = matches[0]
+        identifier = "upc" if primary.kind == "album" else "isrc"
+
+        def same_release(other):
+            a, b = getattr(primary, identifier), getattr(other, identifier)
+            if primary.kind != other.kind:
+                return False
+            if a and b:
+                return a.upper().lstrip("0") == b.upper().lstrip("0")
+            return (
+                primary.artist.casefold() == other.artist.casefold()
+                and primary.title.casefold() == other.title.casefold()
+                and not (
+                    primary.release_year
+                    and other.release_year
+                    and primary.release_year != other.release_year
+                )
+                and not (
+                    primary.track_count
+                    and other.track_count
+                    and primary.track_count != other.track_count
+                )
+            )
+
+        matches = [m for m in matches if same_release(m)]
         merged_links: dict[str, str] = {}
 
         for match in matches:
             merged_links.update(match.links)
 
         return TrackMatch(
+            isrc=primary.isrc,
+            upc=primary.upc,
             album_url=primary.album_url,
             artist_url=primary.artist_url,
             duration_ms=primary.duration_ms,

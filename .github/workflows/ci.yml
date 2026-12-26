@@ -37,7 +37,17 @@ jobs:
         run: |
           python -m pip check
           python tests/check_dependency_pins.py
-          python -m pip_audit -r requirements.txt --progress-spinner off
+          # GHSA-rr9w-vmjp-9cg9 affects ImageMath only. Remove at Pillow 13.1.
+          audit_args=()
+          if grep -Fqx 'Pillow==13.0.0' requirements.txt; then
+            if git grep -inE 'ImageMath|_imagingmath' -- src api; then
+              echo 'ImageMath requires a patched Pillow'
+              exit 1
+            fi
+            echo '::warning::Pillow 13.0.0 exception for unused ImageMath (CVE-2026-137940)'
+            audit_args+=(--ignore-vuln CVE-2026-137940)
+          fi
+          python -m pip_audit -r requirements.txt --progress-spinner off "${audit_args[@]}"
 
       - name: Public repository safety
         if: matrix.python-version == '3.12'

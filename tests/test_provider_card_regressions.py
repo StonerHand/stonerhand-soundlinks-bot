@@ -207,7 +207,7 @@ async def test_deezer_short_link_works_without_songlink_credentials(envelope):
         )
         assert result is not None and "Calm Down" in result.title
         buttons = json.dumps(result.reply_markup.to_dict())
-        assert "https://www.deezer.com/track/1873297197" in buttons
+        assert "https://song.link/d/1873297197" in buttons
         assert "spotify.com" not in buttons
         assert len(calls) == 2
     finally:

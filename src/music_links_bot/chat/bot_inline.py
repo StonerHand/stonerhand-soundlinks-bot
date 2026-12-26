@@ -752,6 +752,7 @@ async def _build_inline_result(
             track.links,
             context=context,
             release_page_url=track.page_url,
+            hub_unavailable=track.hub_unavailable,
             release_kind=track.kind,
             release_format=track.release_format,
         ),

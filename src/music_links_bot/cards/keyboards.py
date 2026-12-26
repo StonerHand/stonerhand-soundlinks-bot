@@ -42,7 +42,7 @@ CHANNEL_BUTTON_TEXT = "🪨 Открыть канал"
 DEFAULT_UI_MODE = "stonerhand"
 MAX_TWO_COLUMN_BUTTON_TEXT_LENGTH = 24
 # The three most used services sit in one row under the "listen" hub button.
-MAX_VISIBLE_PLATFORM_BUTTONS = 3
+
 PLATFORM_BUTTON_ICONS = {
     "spotify": "🟢",
     "appleMusic": "🍎",
@@ -131,51 +131,46 @@ def _build_link_keyboard(
     context: ContextTypes.DEFAULT_TYPE | None = None,
     include_channel_button: bool = False,
     release_page_url: str | None = None,
+    hub_unavailable: bool = False,
     release_kind: str = "song",
     release_format: str | None = None,
     platform_selection: list[str] | None = None,
     max_visible_platforms: int | None = None,
 ) -> InlineKeyboardMarkup:
-    release_hub_url = resolve_release_hub_url(
-        release_page_url,
-        links,
-        release_kind=release_kind,
+    release_hub_url = (
+        None
+        if hub_unavailable
+        else resolve_release_hub_url(
+            release_page_url,
+            links,
+            release_kind=release_kind,
+        )
     )
     if platform_selection is not None:
-        selected_platforms = [
-            platform_key
-            for platform_key in platform_selection
-            if platform_key in PLATFORM_LABELS
-            and is_platform_destination_url(platform_key, links.get(platform_key))
-        ]
+        candidates = platform_selection
+    elif release_hub_url and (
+        max_visible_platforms is None or max_visible_platforms == 1
+    ):
+        candidates = []
     else:
-        selected_platforms = []
-
-    has_explicit_selection = platform_selection is not None
-    if has_explicit_selection:
-        final_platforms = selected_platforms
-    else:
-        platform_order = _get_platform_order(context)
-        ordered_platforms = [
-            platform_key
-            for platform_key in platform_order
-            if platform_key in PLATFORM_LABELS
-            and is_platform_destination_url(platform_key, links.get(platform_key))
-        ]
-        remaining_platforms = [
-            platform_key
-            for platform_key in PLATFORM_LABELS
-            if platform_key not in ordered_platforms
-            and is_platform_destination_url(platform_key, links.get(platform_key))
-        ]
-        final_platforms = [*ordered_platforms, *remaining_platforms]
-
-    # Song.link remains the complete hub. Callers can use a stricter limit for
-    # quick chat cards while full deliveries keep the selected services.
+        candidates = list(
+            dict.fromkeys((*_get_platform_order(context), *PLATFORM_LABELS))
+        )
+    final_platforms = [
+        key
+        for key in candidates
+        if key in PLATFORM_LABELS and is_platform_destination_url(key, links.get(key))
+    ]
+    if hub_unavailable and platform_selection is None:
+        final_platforms = final_platforms[:1]
     if max_visible_platforms is not None:
         final_platforms = final_platforms[: max(0, max_visible_platforms)]
-    elif release_hub_url and not has_explicit_selection:
-        final_platforms = final_platforms[:MAX_VISIBLE_PLATFORM_BUTTONS]
+    if not release_hub_url and not final_platforms:
+        final_platforms = [
+            key
+            for key in PLATFORM_LABELS
+            if is_platform_destination_url(key, links.get(key))
+        ][:1]
 
     buttons: list[InlineKeyboardButton] = []
     seen_urls = {cache_key_for_url(release_hub_url)} if release_hub_url else set()
@@ -237,6 +232,16 @@ def _platform_button_label(
     return f"{PLATFORM_BUTTON_ICONS[platform_key]} {label}"
 
 
+def _track_destination(track: TrackMatch) -> str | None:
+    if not track.hub_unavailable:
+        hub = resolve_release_hub_url(
+            track.page_url, track.links, release_kind=track.kind
+        )
+        if hub:
+            return hub
+    return _select_preview_url(track.links)
+
+
 def _build_collection_keyboard(
     tracks: list[TrackMatch],
     *,
@@ -248,11 +253,7 @@ def _build_collection_keyboard(
     }
     available: list[tuple[int, TrackMatch, str]] = []
     for index, track in enumerate(tracks, start=1):
-        destination = resolve_release_hub_url(
-            track.page_url,
-            track.links,
-            release_kind=track.kind,
-        ) or _select_preview_url(track.links)
+        destination = _track_destination(track)
         if not destination:
             continue
         available.append((index, track, destination))
@@ -452,9 +453,7 @@ def _build_track_videos_keyboard(
     from music_links_bot.cards.video_kinds import video_kind_labels
 
     rows: list[list[InlineKeyboardButton]] = []
-    destination = resolve_release_hub_url(
-        track.page_url, track.links, release_kind=track.kind
-    ) or _select_preview_url(track.links)
+    destination = _track_destination(track)
     if destination:
         rows.append(
             [
@@ -492,11 +491,7 @@ def _build_mixed_collection_keyboard(
     buttons: list[InlineKeyboardButton] = []
     shared_artist = shared_collection_artist(tracks)
     for track in tracks:
-        destination = resolve_release_hub_url(
-            track.page_url,
-            track.links,
-            release_kind=track.kind,
-        ) or _select_preview_url(track.links)
+        destination = _track_destination(track)
         if destination:
             buttons.append(
                 _item_button(

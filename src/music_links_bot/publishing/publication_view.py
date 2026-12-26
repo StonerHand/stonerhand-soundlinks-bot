@@ -113,6 +113,7 @@ def build_publication_view(
         context=context,
         include_channel_button=include_channel_button,
         release_page_url=track.page_url,
+        hub_unavailable=track.hub_unavailable,
         release_kind=track.kind,
         release_format=track.release_format,
         platform_selection=draft_platform_selection(draft),
