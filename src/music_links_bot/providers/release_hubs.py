@@ -87,6 +87,8 @@ def _apple_music_hub(parts: list[str], query: dict, release_kind: str) -> str | 
     item_id = (query.get("i") or [""])[0]
     if item_id and _safe(item_id):
         return f"https://song.link/i/{item_id}"
+    if release_kind == "song" and "song" in parts[-3:-1] and parts[-1].isdigit():
+        return f"https://song.link/i/{parts[-1]}"
     if release_kind == "album" and _safe(parts[-1]):
         return f"https://album.link/i/{parts[-1]}"
     return None
@@ -140,11 +142,10 @@ def resolve_release_hub_url(
         "song": {"track"},
     }.get(release_kind, {"track"})
     has_verified_spotify = spotify_type in expected_spotify_types
-    # Apple album IDs map directly to Album Link without a Spotify match.
-    if release_kind == "album" and set(links) == {"appleMusic"}:
-        album = canonical_release_hub_url(links["appleMusic"], release_kind="album")
-        if album and re.fullmatch(r"https://album[.]link/i/[0-9]+", album):
-            return album
+    if release_kind in {"album", "song"} and set(links) == {"appleMusic"}:
+        hub = canonical_release_hub_url(links["appleMusic"], release_kind=release_kind)
+        if hub and re.fullmatch(rf"https://{release_kind}[.]link/i/[0-9]+", hub):
+            return hub
     if is_universal_release_url(release_page_url):
         clean_page_url = cache_key_for_url(str(release_page_url))
         page_parts = [part for part in urlparse(clean_page_url).path.split("/") if part]

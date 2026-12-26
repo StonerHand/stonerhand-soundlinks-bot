@@ -221,7 +221,8 @@ def test_long_labels_get_full_width_and_single_primary_action_is_deduplicated():
     apple = "https://music.apple.com/us/album/release/123?i=456"
     keyboard = _build_link_keyboard({"appleMusic": apple}, release_page_url=apple)
     buttons = [button for row in keyboard.inline_keyboard for button in row]
-    assert len(buttons) == 1 and buttons[0].text == "🍎 Apple Music"
+    assert len(buttons) == 1 and buttons[0].text == "🎧 Слушать трек"
+    assert buttons[0].url == "https://song.link/i/456"
     keyboard = _build_link_keyboard(
         {"spotify": "https://open.spotify.com/track/1", "appleMusic": apple},
         release_page_url="https://song.link/s/1",
