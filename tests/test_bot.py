@@ -836,7 +836,7 @@ class BotKeyboardTests(unittest.TestCase):
             ],
         )
 
-    def test_collection_repairs_stale_apple_hub_to_direct_provider(self) -> None:
+    def test_collection_uses_apple_song_hub(self) -> None:
         apple_url = "https://music.apple.com/us/album/example/123?i=456"
         keyboard = _build_collection_keyboard(
             [
@@ -849,7 +849,7 @@ class BotKeyboardTests(unittest.TestCase):
             ]
         )
 
-        self.assertEqual(keyboard.inline_keyboard[0][0].url, apple_url)
+        self.assertEqual(keyboard.inline_keyboard[0][0].url, "https://song.link/i/456")
 
     def test_release_keyboard_can_hide_channel_button(self) -> None:
         keyboard = _build_link_keyboard(
@@ -923,7 +923,7 @@ class BotKeyboardTests(unittest.TestCase):
         self.assertEqual(rows[0][0].text, "🎧 Слушать трек")
         self.assertEqual(rows[0][0].url, "https://song.link/s/1")
 
-    def test_apple_only_fallback_does_not_show_false_universal_action(self) -> None:
+    def test_apple_only_track_has_one_listen_action(self) -> None:
         keyboard = _build_link_keyboard(
             {"appleMusic": ("https://music.apple.com/us/album/example/123?i=456")},
             include_channel_button=False,
@@ -931,7 +931,8 @@ class BotKeyboardTests(unittest.TestCase):
 
         rows = keyboard.inline_keyboard
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0][0].text, "🍎 Apple Music")
+        self.assertEqual(rows[0][0].text, "🎧 Слушать трек")
+        self.assertEqual(rows[0][0].url, "https://song.link/i/456")
         self.assertEqual(rows[0][0].style, "primary")
 
     def test_minimal_ui_mode_strips_platform_button_emoji(self) -> None:

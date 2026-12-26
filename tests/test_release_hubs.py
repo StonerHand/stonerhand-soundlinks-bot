@@ -60,18 +60,23 @@ class ReleaseHubTests(unittest.TestCase):
             "https://song.link/s/track",
         )
 
-    def test_apple_only_fallback_does_not_claim_all_platforms(self) -> None:
+    def test_apple_track_without_spotify(self):
+        expected = "https://song.link/i/1870259246"
+        for path in (
+            "us/song/title/1870259246",
+            "ru/song/1870259246",
+            "us/album/title/123?i=1870259246",
+        ):
+            for page in (None, expected):
+                self.assertEqual(
+                    resolve_release_hub_url(
+                        page, {"appleMusic": "https://music.apple.com/" + path}
+                    ),
+                    expected,
+                )
         self.assertIsNone(
             resolve_release_hub_url(
-                None,
-                {"appleMusic": ("https://music.apple.com/us/album/example/123?i=456")},
-            )
-        )
-
-        self.assertIsNone(
-            resolve_release_hub_url(
-                "https://song.link/i/456",
-                {"appleMusic": ("https://music.apple.com/us/album/example/123?i=456")},
+                None, {"appleMusic": "https://music.apple.com/us/album/title/123"}
             )
         )
 
