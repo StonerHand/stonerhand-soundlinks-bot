@@ -3135,7 +3135,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         search = SlowGenreSearchStub()
         with patch(
             "music_links_bot.lookup.track_lookup._RELEASE_ENRICHMENT_TIMEOUT_SECONDS",
-            0.001,
+            0.1,  # Let the slow coroutine start even under coverage.
         ):
             tracks, _ = await _lookup_tracks(
                 SuccessfulLookupClient(),

@@ -140,6 +140,11 @@ def resolve_release_hub_url(
         "song": {"track"},
     }.get(release_kind, {"track"})
     has_verified_spotify = spotify_type in expected_spotify_types
+    # Apple album IDs map directly to Album Link without a Spotify match.
+    if release_kind == "album" and set(links) == {"appleMusic"}:
+        album = canonical_release_hub_url(links["appleMusic"], release_kind="album")
+        if album and re.fullmatch(r"https://album[.]link/i/[0-9]+", album):
+            return album
     if is_universal_release_url(release_page_url):
         clean_page_url = cache_key_for_url(str(release_page_url))
         page_parts = [part for part in urlparse(clean_page_url).path.split("/") if part]

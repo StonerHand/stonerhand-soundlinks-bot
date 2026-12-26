@@ -126,3 +126,17 @@ def test_every_youtube_link_form_gets_its_song_link_page():
     ):
         assert canonical_release_hub_url(url) == "https://song.link/y/dQw4w9WgXcQ"
     assert canonical_release_hub_url("https://www.youtube.com/watch?v=bad") is None
+
+
+def test_apple_album_without_spotify_has_one_listen_button():
+    from music_links_bot.cards.keyboards import _build_link_keyboard
+
+    album = "https://music.apple.com/us/album/лето/1400943582?uo=4"
+    hub = "https://album.link/i/1400943582"
+    for page in (None, album, hub):
+        keyboard = _build_link_keyboard(
+            {"appleMusic": album}, release_kind="album", release_page_url=page
+        )
+        ((button,),) = keyboard.inline_keyboard
+        assert button.text == "💿 Слушать альбом"
+        assert button.url == hub
