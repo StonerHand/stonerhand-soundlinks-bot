@@ -31,6 +31,7 @@ def _texts(keyboard) -> list[list[str]]:
 def test_one_provider_goes_under_the_blue_hub() -> None:
     keyboard = _build_link_keyboard(
         {"spotify": "https://open.spotify.com/track/1"},
+        platform_selection=["spotify"],
         release_page_url="https://song.link/s/1",
     )
 
@@ -46,6 +47,7 @@ def test_three_providers_keep_their_own_row_under_the_hub() -> None:
             "appleMusic": "https://music.apple.com/us/album/x/1?i=2",
             "youtubeMusic": "https://music.youtube.com/watch?v=abc",
         },
+        platform_selection=["spotify", "appleMusic", "youtubeMusic"],
         release_page_url="https://song.link/s/1",
     )
 

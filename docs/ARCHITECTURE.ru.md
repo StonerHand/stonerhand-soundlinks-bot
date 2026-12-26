@@ -110,7 +110,7 @@ flowchart TB
 |---|---|
 | `ops` | `core`, `tg`, `state`, `artwork`, `cards`, `publishing`, `chat` |
 | `lookup` | `core`, `tg`, `state`, `artwork`, `providers`, `cards`, `publishing`, `chat`, `editor` |
-| `editor` | `core`, `tg`, `state`, `artwork`, `cards`, `publishing`, `chat`, `lookup` |
+| `editor` | `core`, `tg`, `state`, `artwork`, `providers`, `cards`, `publishing`, `chat`, `lookup` |
 | `chat` | `core`, `tg`, `state`, `artwork`, `providers`, `cards`, `publishing`, `editor`, `lookup` |
 | `publishing` | `core`, `tg`, `state`, `artwork`, `cards` |
 | `cards` | `core`, `tg`, `artwork`, `providers` |

@@ -140,6 +140,8 @@ def parse_deezer_release(source_url: str, payload: object) -> TrackMatch:
     canonical = f"https://www.deezer.com/{kind}/{item_id}"
     return TrackMatch(
         title=title.strip(),
+        isrc=str(payload.get("isrc") or "") or None,
+        upc=str(payload.get("upc") or "") or None,
         artist=name.strip(),
         kind="album" if kind == "album" else "song",
         links={"deezer": canonical},

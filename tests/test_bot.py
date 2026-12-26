@@ -860,11 +860,9 @@ class BotKeyboardTests(unittest.TestCase):
         button_texts = [
             button.text for row in keyboard.inline_keyboard for button in row
         ]
-        self.assertEqual(button_texts, ["🎧 Слушать трек", "🟢 Spotify"])
-        # The hub is the main action, alone on its row; the service is under it.
-        self.assertEqual(len(keyboard.inline_keyboard), 2)
+        self.assertEqual(button_texts, ["🎧 Слушать трек"])
+        self.assertEqual(len(keyboard.inline_keyboard), 1)
         self.assertEqual(keyboard.inline_keyboard[0][0].style, "primary")
-        self.assertIsNone(keyboard.inline_keyboard[1][0].style)
 
     def test_release_keyboard_uses_two_columns(self) -> None:
         keyboard = _build_link_keyboard(
@@ -911,7 +909,7 @@ class BotKeyboardTests(unittest.TestCase):
         self.assertEqual(rows[0][0].url, "https://song.link/transitions")
         self.assertEqual(rows[0][0].style, "primary")
         self.assertFalse(rows[0][0].api_kwargs)
-        self.assertEqual(rows[1][0].text, "🟢 Spotify")
+        self.assertEqual(len(rows), 1)
 
     def test_release_keyboard_repairs_spotify_fallback_to_songlink(self) -> None:
         keyboard = _build_link_keyboard(
@@ -921,11 +919,9 @@ class BotKeyboardTests(unittest.TestCase):
         )
 
         rows = keyboard.inline_keyboard
-        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][0].text, "🎧 Слушать трек")
         self.assertEqual(rows[0][0].url, "https://song.link/s/1")
-        self.assertEqual(rows[1][0].text, "🟢 Spotify")
-        self.assertEqual(rows[1][0].url, "https://open.spotify.com/track/1?si=tracking")
 
     def test_apple_only_fallback_does_not_show_false_universal_action(self) -> None:
         keyboard = _build_link_keyboard(
@@ -945,6 +941,7 @@ class BotKeyboardTests(unittest.TestCase):
                 "appleMusic": "https://music.apple.com/song/1",
             },
             context=ContextStub(ui_mode="minimal"),
+            platform_selection=["spotify"],
             include_channel_button=False,
             release_page_url="https://song.link/transitions",
         )
@@ -3076,7 +3073,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             [button.text for row in keyboard.inline_keyboard for button in row],
-            ["🎧 Слушать трек", "🟢 Spotify", "🍎 Apple Music"],
+            ["🎧 Слушать трек"],
         )
         self.assertEqual(
             tracks[0].thumbnail_url,

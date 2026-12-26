@@ -86,7 +86,15 @@ def selected_platforms(
     available = available_platforms(track, platform_order)
     stored = draft.get("platforms")
     if not isinstance(stored, list):
-        return available
+        from music_links_bot.providers.release_hubs import resolve_release_hub_url
+
+        return (
+            []
+            if resolve_release_hub_url(
+                track.page_url, track.links, release_kind=track.kind
+            )
+            else available
+        )
     return [key for key in stored if key in available]
 
 

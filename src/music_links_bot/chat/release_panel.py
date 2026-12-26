@@ -115,6 +115,7 @@ def panel_view(track, *, lang, close=False, edit_url=None):
     keyboard = _build_link_keyboard(
         track.links,
         release_page_url=track.page_url,
+        hub_unavailable=track.hub_unavailable,
         release_kind=track.kind,
         release_format=track.release_format,
         max_visible_platforms=len(track.links),
