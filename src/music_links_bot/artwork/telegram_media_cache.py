@@ -67,3 +67,14 @@ async def remember_photo_file_id(
     kv: KVStore | None = bot_data.get("kv_store")
     if kv is not None:
         await kv.set(key, file_id, ttl_seconds=MEDIA_CACHE_TTL_SECONDS)
+
+
+async def forget_photo_file_id(context, url: str, rejected: str) -> None:
+    data = context.application.bot_data
+    memory = data.get("telegram_media_cache", {})
+    key = _key(url)
+    if memory.get(key, (None,))[0] == rejected:
+        memory.pop(key, None)
+    kv = data.get("kv_store")
+    if kv is not None:
+        await kv.delete_if_value(key, rejected)

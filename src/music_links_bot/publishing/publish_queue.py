@@ -24,7 +24,7 @@ MAX_QUEUE_JOBS = 50
 MAX_JOB_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = (120, 600, 1800)
 PROCESSING_LEASE_SECONDS = 90
-MAX_JOBS_PER_TICK = 3
+MAX_JOBS_PER_TICK = 12
 JOB_PENDING = "pending"
 JOB_PROCESSING = "processing"
 JOB_DELIVERING = "delivering"
@@ -71,13 +71,14 @@ def _normalize_job(job: dict) -> dict | None:
     if not job.get("id"):
         return None
     normalized = dict(job)
-    if normalized.get("status") not in {
+    normalized.setdefault("status", JOB_PENDING)
+    if normalized["status"] not in (
         JOB_PENDING,
         JOB_PROCESSING,
         JOB_DELIVERING,
         JOB_UNCERTAIN,
-    }:
-        normalized["status"] = JOB_PENDING
+    ):
+        normalized["status"] = JOB_UNCERTAIN
     if normalized["status"] == JOB_PENDING:
         normalized.pop("lease_owner", None)
         normalized.pop("lease_until", None)
@@ -130,7 +131,8 @@ async def _locked_mutate(
     try:
         jobs = await load_jobs(context)
         result, new_jobs = mutate(jobs)
-        await save_jobs(context, new_jobs)
+        if new_jobs != jobs:
+            await save_jobs(context, new_jobs)
         return result
     finally:
         await _release_lock(kv, lock_owner)
@@ -205,7 +207,7 @@ async def add_job(context, draft: dict, publish_at: int) -> dict:
     def mutate(jobs: list[dict]):
         editor_id = prepared.data.get("editor_draft_id")
         if isinstance(editor_id, str) and editor_id:
-            for existing in jobs:
+            for index, existing in enumerate(jobs):
                 existing_draft = existing.get("draft") or {}
                 if (
                     isinstance(existing_draft, dict)
@@ -213,7 +215,18 @@ async def add_job(context, draft: dict, publish_at: int) -> dict:
                     and existing_draft.get("chat_id") == prepared.data.get("chat_id")
                     and existing.get("publish_at") == int(publish_at)
                 ):
-                    return existing, jobs
+                    if existing.get("status") != JOB_PENDING:
+                        raise QueueBusyError(
+                            "Check existing delivery before scheduling again"
+                        )
+                    if existing_draft == prepared.data:
+                        return existing, jobs
+                    if int(existing_draft.get("revision") or 0) > int(
+                        prepared.data.get("revision") or 0
+                    ):
+                        raise QueueBusyError("Reopen the newer draft")
+                    updated = {**existing, "draft": prepared.data}
+                    return updated, [*jobs[:index], updated, *jobs[index + 1 :]]
         if len(jobs) >= MAX_QUEUE_JOBS:
             # A full queue must be visible to the user. Silently deleting the
             # oldest scheduled publication is data loss, even if it is pending.
@@ -462,6 +475,8 @@ async def process_due_jobs(context, *, now: int | None = None) -> int:
     def current_time() -> int:
         return fixed_now if fixed_now is not None else int(time.time())
 
+    # Leave room to finalize delivery before the 20-second worker timeout.
+    stop_claiming = time.monotonic() + 12
     started_at = current_time()
     kv = context.application.bot_data.get("kv_store")
     if kv is not None:
@@ -477,6 +492,8 @@ async def process_due_jobs(context, *, now: int | None = None) -> int:
     for job in recovered:
         await _alert_uncertain_job(context, job.get("draft"))
     for _ in range(MAX_JOBS_PER_TICK):
+        if time.monotonic() >= stop_claiming:
+            break
         try:
             claimed = await _claim_due_jobs(
                 context,

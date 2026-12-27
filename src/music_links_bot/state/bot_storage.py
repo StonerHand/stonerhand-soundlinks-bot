@@ -7,7 +7,7 @@ from copy import deepcopy
 
 from music_links_bot.core.constants import MAX_LINKS_PER_MESSAGE
 from music_links_bot.core.draft_model import normalize_track_draft
-from music_links_bot.state.durable_state import delete_value, read_json
+from music_links_bot.state.durable_state import delete_value, read_json, write_json
 from music_links_bot.state.kvstore import KVStore
 from music_links_bot.state.state_mutations import (
     UNKNOWN_RAW,
@@ -135,122 +135,76 @@ async def delete_draft(context, draft_id: str) -> None:
     context.application.bot_data.setdefault("drafts", {}).pop(draft_id, None)
 
 
-async def store_search_selection(
-    context,
-    *,
-    user_id: int,
-    query: str,
-    urls: list[str],
-) -> str:
-    selection_id = secrets.token_hex(5)
-    payload = {
-        "user_id": user_id,
-        "query": query,
-        "urls": urls,
-        "expires_at": int(time.time()) + SELECTION_TTL_SECONDS,
-    }
-    selections: dict = context.application.bot_data.setdefault("search_selections", {})
-    remember_bounded(
-        selections,
-        selection_id,
-        payload,
-        max_size=MAX_MEMORY_SELECTIONS,
-    )
-    kv: KVStore | None = context.application.bot_data.get("kv_store")
+async def _store_transient(context, name, prefix, payload, ttl):
+    key = secrets.token_hex(5)
+    payload["expires_at"] = int(time.time()) + ttl
+    data = context.application.bot_data
+    kv = data.get("kv_store")
     if kv is not None:
-        await register_owned_key(
-            kv,
-            user_id,
-            f"selection:v1:{selection_id}",
-            ttl_seconds=SELECTION_TTL_SECONDS,
+        remote = f"{prefix}:v1:{key}"
+        await register_owned_key(kv, payload["user_id"], remote, ttl_seconds=ttl)
+        await write_json(kv, remote, payload, ttl_seconds=ttl)
+    else:
+        remember_bounded(
+            data.setdefault(name, {}), key, payload, max_size=MAX_MEMORY_SELECTIONS
         )
-        await kv.set_json(
-            f"selection:v1:{selection_id}",
-            payload,
-            ttl_seconds=SELECTION_TTL_SECONDS,
-        )
-    return selection_id
+    return key
 
 
-async def load_search_selection(context, selection_id: str) -> dict | None:
-    if not valid_state_id(selection_id):
+async def _load_transient(context, name, prefix, key):
+    if not valid_state_id(key):
         return None
-    selections: dict = context.application.bot_data.setdefault("search_selections", {})
-    kv: KVStore | None = context.application.bot_data.get("kv_store")
-    payload = selections.get(selection_id) if kv is None else None
+    data = context.application.bot_data
+    kv = data.get("kv_store")
+    if kv is not None:
+        payload = await read_json(kv, f"{prefix}:v1:{key}")
+        if isinstance(payload, dict) and (
+            "expires_at" not in payload or _transient_valid(payload)
+        ):
+            return payload
+        return None
+    memory = data.setdefault(name, {})
+    payload = memory.get(key)
     if _transient_valid(payload):
         return payload
-    selections.pop(selection_id, None)
-    payload = await kv.get_json(f"selection:v1:{selection_id}") if kv else None
-    if isinstance(payload, dict) and (
-        "expires_at" not in payload or _transient_valid(payload)
-    ):
-        remember_bounded(
-            selections,
-            selection_id,
-            payload,
-            max_size=MAX_MEMORY_SELECTIONS,
-        )
-        return payload
+    memory.pop(key, None)
     return None
 
 
-async def store_retry_sources(
-    context,
-    *,
-    user_id: int,
-    urls: list[str],
-    completed: dict | None = None,
+async def store_search_selection(
+    context, *, user_id: int, query: str, urls: list[str]
 ) -> str:
-    retry_id = secrets.token_hex(5)
-    payload = {
+    return await _store_transient(
+        context,
+        "search_selections",
+        "selection",
+        {"user_id": user_id, "query": query, "urls": urls},
+        SELECTION_TTL_SECONDS,
+    )
+
+
+async def load_search_selection(context, selection_id: str) -> dict | None:
+    return await _load_transient(
+        context, "search_selections", "selection", selection_id
+    )
+
+
+async def store_retry_sources(
+    context, *, user_id: int, urls: list[str], completed: dict | None = None
+) -> str:
+    payload: dict = {
         "user_id": int(user_id),
-        "expires_at": int(time.time()) + RETRY_TTL_SECONDS,
         "urls": [str(url) for url in urls if url][:MAX_LINKS_PER_MESSAGE],
     }
     if completed:
         payload["completed"] = completed
-    retries: dict = context.application.bot_data.setdefault("retry_sources", {})
-    remember_bounded(
-        retries,
-        retry_id,
-        payload,
-        max_size=MAX_MEMORY_SELECTIONS,
+    return await _store_transient(
+        context, "retry_sources", "retry", payload, RETRY_TTL_SECONDS
     )
-    kv: KVStore | None = context.application.bot_data.get("kv_store")
-    if kv is not None:
-        await register_owned_key(
-            kv, user_id, f"retry:v1:{retry_id}", ttl_seconds=RETRY_TTL_SECONDS
-        )
-        await kv.set_json(
-            f"retry:v1:{retry_id}",
-            payload,
-            ttl_seconds=RETRY_TTL_SECONDS,
-        )
-    return retry_id
 
 
 async def load_retry_sources(context, retry_id: str) -> dict | None:
-    if not valid_state_id(retry_id):
-        return None
-    retries: dict = context.application.bot_data.setdefault("retry_sources", {})
-    kv: KVStore | None = context.application.bot_data.get("kv_store")
-    payload = retries.get(retry_id) if kv is None else None
-    if _transient_valid(payload):
-        return payload
-    retries.pop(retry_id, None)
-    payload = await kv.get_json(f"retry:v1:{retry_id}") if kv else None
-    if isinstance(payload, dict) and (
-        "expires_at" not in payload or _transient_valid(payload)
-    ):
-        remember_bounded(
-            retries,
-            retry_id,
-            payload,
-            max_size=MAX_MEMORY_SELECTIONS,
-        )
-        return payload
-    return None
+    return await _load_transient(context, "retry_sources", "retry", retry_id)
 
 
 async def load_drafts(context, draft_ids: list[str]) -> list[dict | None]:

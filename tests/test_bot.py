@@ -1826,7 +1826,7 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
             await inline_query_handler(update, ContextStub())
 
         self.assertEqual(inline_query.answers, [[]])
-        self.assertEqual(inline_query.answer_kwargs[0]["cache_time"], 10)
+        self.assertEqual(inline_query.answer_kwargs[0]["cache_time"], 0)
         self.assertEqual(
             inline_query.answer_kwargs[0]["button"].text,
             "Не все ссылки обработаны — вернись в подборку",
@@ -3098,7 +3098,9 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
             ) -> TrackMatch | None:
                 self.active += 1
                 self.max_active = max(self.max_active, self.active)
-                await asyncio.sleep(0)
+                if self.active == 3:
+                    started.set()
+                await asyncio.wait_for(started.wait(), 2)
                 self.active -= 1
                 return TrackMatch(
                     title=source_url.rsplit("/", 1)[-1],
@@ -3110,6 +3112,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
                 del artist, title
                 return None
 
+        started = asyncio.Event()
         search = ConcurrentSearchFallback()
         urls = [f"https://music.apple.com/track/{index}" for index in range(3)]
         tracks, unavailable_urls = await _lookup_tracks(

@@ -8,6 +8,7 @@ from telegram import InlineKeyboardMarkup
 from music_links_bot.core.constants import (
     DRAFT_SHARE_PREFIX,
     INLINE_EXAMPLE_QUERY,
+    MAX_LINKS_PER_MESSAGE,
     PLATFORM_LABELS,
 )
 from music_links_bot.core.human_time import human_datetime
@@ -32,7 +33,7 @@ from music_links_bot.tg.telegram_buttons import (
 
 def _crate_button(lang: str, crate_count: int) -> InlineKeyboardButton:
     """Make a non-empty collection visible without adding another menu row."""
-    safe_count = max(0, min(10, crate_count))
+    safe_count = max(0, min(MAX_LINKS_PER_MESSAGE, crate_count))
     return InlineKeyboardButton(
         get_text(lang, "home_crate").format(count=safe_count),
         callback_data=encode_callback("crate", "open"),
@@ -58,7 +59,6 @@ def build_home_text(
     body_key = "home_body_new" if first_visit else "home_body"
     text = get_text(lang, body_key).format(
         greeting=greeting,
-        crate_count=max(0, min(10, crate_count)),
         mode=mode,
     )
     if summary and not first_visit:

@@ -9,7 +9,6 @@ from telegram import InlineKeyboardMarkup
 
 from music_links_bot.artwork.collection_collage import (
     branded_artwork_preview_url,
-    collection_collage_preview_url,
 )
 from music_links_bot.cards.formatter import (
     format_artist_collection_message,
@@ -216,17 +215,10 @@ def render_inline_share_card(
 ) -> InlineShareCard:
     found_count = bundle.item_count
     total_count = max(found_count, int(requested_count or found_count))
-    preview_url = _bundle_preview_url(
-        bundle,
-        context,
-        allow_collage=(
-            bundle.content_type_count == 1
-            and bool(bundle.tracks)
-            and found_count == total_count
-        ),
-    )
+    only_tracks = bundle.content_type_count == 1 and bundle.tracks
+    preview_url = None if only_tracks else _bundle_preview_url(bundle, context)
 
-    if bundle.content_type_count == 1 and bundle.tracks:
+    if only_tracks:
         title = collection_name or collection_result_title(
             lang,
             found=len(bundle.tracks),
@@ -398,15 +390,8 @@ def _add_inline_retry_button(
 def _bundle_preview_url(
     bundle: Any,
     context: Any,
-    *,
-    allow_collage: bool = True,
 ) -> str | None:
     if bundle.tracks:
-        collage_url = (
-            collection_collage_preview_url(bundle.tracks) if allow_collage else None
-        )
-        if collage_url:
-            return collage_url
         track = bundle.tracks[0]
         return (
             branded_artwork_preview_url(track.thumbnail_url)

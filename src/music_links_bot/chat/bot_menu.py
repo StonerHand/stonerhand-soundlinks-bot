@@ -585,12 +585,29 @@ async def drafts_view(
     )
 
 
-async def safe_edit(query, text: str, keyboard: InlineKeyboardMarkup | None) -> None:
+async def safe_edit(
+    query,
+    text: str,
+    keyboard: InlineKeyboardMarkup | None,
+    *,
+    preview_url: str | None = None,
+) -> None:
+    from music_links_bot.cards.keyboards import _build_link_preview_options
+
     try:
         await query.edit_message_text(
             text=text,
             parse_mode=ParseMode.HTML,
             reply_markup=keyboard,
+            **(
+                {
+                    "link_preview_options": _build_link_preview_options(
+                        preview_url, prefer_large_media=True
+                    )
+                }
+                if preview_url
+                else {}
+            ),
         )
     except BadRequest as exc:
         if "Message is not modified" not in str(exc):

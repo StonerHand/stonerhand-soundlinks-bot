@@ -20,7 +20,10 @@ from telegram.constants import ChatAction, ParseMode
 from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
-from music_links_bot.artwork.collection_collage import branded_artwork_preview_url
+from music_links_bot.artwork.collection_collage import (
+    branded_artwork_preview_url,
+    prepare_preview,
+)
 from music_links_bot.cards.formatter import (
     format_track_message,
 )
@@ -680,7 +683,11 @@ async def _send_track_matches(
             context.bot,
             message,
             collection_text,
-            preview_url=collection_preview,
+            preview_url=await prepare_preview(
+                collection_preview,
+                context.application.bot_data.get("kv_store"),
+                fallback=tracks[0].thumbnail_url,
+            ),
             reply_markup=collection_keyboard,
             found_count=len(tracks),
             requested_count=total,
@@ -819,7 +826,7 @@ def _build_lookup_request(update: Update, context, message: Message) -> LookupRe
         extract_supported_urls(message_text)
         if override is not None
         else _message_source_urls(message, text=message_text)
-    )[:MAX_LINKS_PER_MESSAGE]
+    )
     return LookupRequest(
         message_text=message_text,
         source_urls=source_urls,
@@ -1030,6 +1037,9 @@ async def _track_lookup_message_impl(
     if await _handle_lookup_input_mode(update, context, message):
         return
     request = _build_lookup_request(update, context, message)
+    if len(request.source_urls) > MAX_LINKS_PER_MESSAGE:
+        await message.reply_text(get_text(request.lang, "guest_too_many"))
+        return
     accepted, request_token = await _admit_private_lookup(message, context, request)
     if not accepted:
         return
@@ -1254,6 +1264,7 @@ async def _deliver_lookup_bundle(
             context.bot,
             message,
             bundle.videos,
+            kv=context.application.bot_data.get("kv_store"),
             requested_count=len(request.source_urls),
             allow_share=not partial,
             **common,

@@ -41,9 +41,13 @@ LOGGER = logging.getLogger(__name__)
 _BATCH_LOOKUP_CONCURRENCY = 6
 _BATCH_LOOKUP_START_INTERVAL_SECONDS = 0.08
 _BATCH_RETRY_DELAY_SECONDS = 0.2
-_BATCH_ITEM_TIMEOUT_SECONDS = 8.5
-_BATCH_PROVIDER_WORK_SECONDS = 18.0
+_BATCH_ITEM_TIMEOUT_SECONDS = 6.0
+_BATCH_PROVIDER_WORK_SECONDS = 17.0
 _RELEASE_ENRICHMENT_TIMEOUT_SECONDS = 1.5
+
+
+class LookupFailure(Exception):
+    pass
 
 
 async def _lookup_tracks(
@@ -52,13 +56,16 @@ async def _lookup_tracks(
     *,
     soundcloud_client: SoundCloudClient | None = None,
     search_client: SearchClient | None = None,
+    report_failure: bool = False,
 ) -> tuple[list[TrackMatch], list[str]]:
-    tracks, unavailable_urls, _statuses = await _lookup_tracks_detailed(
+    tracks, unavailable_urls, statuses = await _lookup_tracks_detailed(
         client,
         source_urls,
         soundcloud_client=soundcloud_client,
         search_client=search_client,
     )
+    if not tracks and report_failure and statuses:
+        raise LookupFailure(statuses[0].reason)
     return tracks, unavailable_urls
 
 
@@ -245,71 +252,44 @@ async def _lookup_tracks_detailed(
                 return TimeoutError("source lookup deadline exhausted")
             await asyncio.sleep(delay)
 
+    async def resolve_one(index, url):
+        result = await lookup_one(index, url)
+        if isinstance(result, (SonglinkError, TimeoutError)):
+            fallback = await _build_lookup_fallback(
+                url, soundcloud_client=soundcloud_client, search_client=search_client
+            )
+            if fallback is not None:
+                return fallback
+        return result
+
     lookup_tasks = [
         asyncio.create_task(
             observe_source(
-                lookup_one(index, source_url),
-                source_url,
+                resolve_one(index, url),
+                url,
                 field_name="tracks",
-                provider=_track_provider(source_url),
+                provider=_track_provider(url),
             )
         )
-        for index, source_url in enumerate(source_urls)
+        for index, url in enumerate(source_urls)
     ]
     try:
-        done, _pending = await asyncio.wait(
-            lookup_tasks,
-            timeout=_BATCH_PROVIDER_WORK_SECONDS,
-        )
+        if lookup_tasks:
+            await asyncio.wait(lookup_tasks, timeout=_BATCH_PROVIDER_WORK_SECONDS)
     finally:
         for task in lookup_tasks:
             if not task.done():
                 task.cancel()
-        await asyncio.gather(*lookup_tasks, return_exceptions=True)
-    results: list[TrackMatch | Exception] = [
-        task.result()
-        if task in done and not task.cancelled()
-        else TimeoutError("batch provider deadline exhausted")
-        for task in lookup_tasks
-    ]
-
-    # Resolve independent provider fallbacks concurrently. In particular,
-    # exact MusicBrainz enrichment is rate-limited internally; starting all
-    # fallbacks together lets later items hit their own short deadline instead
-    # of making a twelve-link collection wait for ten sequential timeouts.
-    fallback_indexes = [
-        index
-        for index, result in enumerate(results)
-        if isinstance(result, SonglinkError)
-    ]
-    fallback_values = await asyncio.gather(
-        *(
-            observe_source(
-                _build_lookup_fallback(
-                    source_urls[index],
-                    soundcloud_client=soundcloud_client,
-                    search_client=search_client,
-                ),
-                source_urls[index],
-                field_name="tracks",
-                provider=_track_provider(source_urls[index]),
-            )
-            for index in fallback_indexes
-        ),
-        return_exceptions=True,
-    )
-    fallback_by_index = dict(zip(fallback_indexes, fallback_values, strict=True))
+        results = await asyncio.gather(*lookup_tasks, return_exceptions=True)
 
     tracks: list[TrackMatch] = []
     unavailable_urls: list[str] = []
     statuses: list[SourceStatus] = []
 
-    for index, (source_url, result) in enumerate(
-        zip(source_urls, results, strict=True)
-    ):
-        track, status, unavailable = _source_outcome(
-            source_url, result, fallback_by_index.get(index)
-        )
+    for source_url, result in zip(source_urls, results, strict=True):
+        if isinstance(result, BaseException) and not isinstance(result, Exception):
+            result = TimeoutError("batch provider deadline exhausted")
+        track, status, unavailable = _source_outcome(source_url, result)
         if track is not None:
             tracks.append(track)
         if unavailable:

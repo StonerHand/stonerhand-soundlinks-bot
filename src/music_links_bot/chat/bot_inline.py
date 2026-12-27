@@ -17,6 +17,7 @@ from telegram.constants import ParseMode
 from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
+from music_links_bot.artwork.collection_collage import prepare_preview
 from music_links_bot.cards.formatter import (
     format_artist_message,
     format_playlist_message,
@@ -137,13 +138,32 @@ async def _page_results(
     for source_url, outcome in zip(page_urls, outcomes, strict=True):
         if isinstance(outcome, (InlineQueryResultArticle, InlineQueryResultPhoto)):
             results.append(outcome)
-        elif isinstance(outcome, Exception):
+        elif isinstance(outcome, Exception) and not isinstance(
+            outcome, track_lookup.LookupFailure
+        ):
             LOGGER.error(
                 "Inline lookup failed source=%s",
                 hashlib.sha256(source_url.encode()).hexdigest()[:12],
                 exc_info=(type(outcome), outcome, outcome.__traceback__),
             )
+    if not results:
+        for outcome in outcomes:
+            if isinstance(outcome, track_lookup.LookupFailure):
+                raise outcome
+        if any(isinstance(o, Exception) for o in outcomes):
+            raise track_lookup.LookupFailure("internal")
     return results
+
+
+def _failure_hint(lang, reason):
+    return get_text(
+        lang,
+        {
+            "timeout": "inline_hint_timeout",
+            "region_unavailable": "inline_hint_region",
+            "release_not_found": "inline_hint_not_found",
+        }.get(reason, "inline_hint_error"),
+    )
 
 
 async def inline_query_handler(
@@ -172,7 +192,13 @@ async def inline_query_handler(
         )
         return
     shared_urls = parse_share_query(query_text)
-    source_urls = extract_supported_urls(query_text)[:MAX_LINKS_PER_MESSAGE]
+    source_urls = extract_supported_urls(query_text)
+    if (
+        len(shared_urls if shared_urls is not None else source_urls)
+        > MAX_LINKS_PER_MESSAGE
+    ):
+        await _answer_inline_hint(inline_query, get_text(lang, "inline_hint_limit"))
+        return
     recovered_collection = False
     if (
         shared_urls is None
@@ -240,9 +266,17 @@ async def inline_query_handler(
     page_urls = source_urls[offset : offset + 6]
     next_offset = str(offset + 6) if offset + 6 < len(source_urls) else ""
 
-    results = await _page_results(
-        page_urls, context, lang=lang, channel_safe=channel_safe, history=history_mode
-    )
+    try:
+        results = await _page_results(
+            page_urls,
+            context,
+            lang=lang,
+            channel_safe=channel_safe,
+            history=history_mode,
+        )
+    except track_lookup.LookupFailure as exc:
+        await _answer_inline_hint(inline_query, _failure_hint(lang, str(exc)))
+        return
 
     if not results:
         await _answer_inline_hint(
@@ -277,13 +311,17 @@ async def inline_query_handler(
                 unsupported=rich_api_unavailable(exc),
             )
             # Rich is now marked unavailable, so these come back classic.
-            classic_results = await _page_results(
-                page_urls,
-                context,
-                lang=lang,
-                channel_safe=channel_safe,
-                history=history_mode,
-            )
+            try:
+                classic_results = await _page_results(
+                    page_urls,
+                    context,
+                    lang=lang,
+                    channel_safe=channel_safe,
+                    history=history_mode,
+                )
+            except track_lookup.LookupFailure as exc:
+                await _answer_inline_hint(inline_query, _failure_hint(lang, str(exc)))
+                return
             if classic_results:
                 await remember_results(context.application.bot_data, classic_results)
                 try:
@@ -392,9 +430,13 @@ async def _answer_inline_collection(
             channel_safe=channel_safe,
             user_id=user_id,
         )
+    except track_lookup.LookupFailure as exc:
+        await _answer_inline_hint(inline_query, _failure_hint(lang, str(exc)))
+        return
     except Exception:
         LOGGER.exception("Inline collection lookup failed")
-        result = None
+        await _answer_inline_hint(inline_query, get_text(lang, "inline_hint_error"))
+        return
 
     if result is None:
         await _answer_inline_hint(
@@ -463,10 +505,15 @@ async def _search_source_urls(
     search_client: SearchClient = context.application.bot_data["search_client"]
     try:
         candidates = await find_release_candidates(search_client, search_query)
-    except SearchLookupError:
+    except SearchLookupError as exc:
+        from music_links_bot.providers.provider_errors import provider_failure_reason
+
         await _answer_inline_hint(
             inline_query,
-            get_text(lang, "inline_hint_not_found"),
+            _failure_hint(
+                lang,
+                provider_failure_reason(exc) if exc.__cause__ else "release_not_found",
+            ),
         )
         return []
 
@@ -550,7 +597,8 @@ async def _answer_inline_hint(inline_query, button_text: str) -> None:
     try:
         await inline_query.answer(
             [],
-            cache_time=10,
+            cache_time=0,
+            is_personal=True,
             button=InlineQueryResultsButton(
                 text=button_text,
                 start_parameter="inline",
@@ -738,6 +786,7 @@ async def _build_inline_result(
         [source_url],
         soundcloud_client=bot_data["soundcloud_client"],
         search_client=bot_data.get("search_client"),
+        report_failure=True,
     )
     tracks = [track for track in tracks if track.links]
     if not tracks:
@@ -825,6 +874,8 @@ async def _build_inline_collection_result(
             user_id=user_id,
         )
     if bundle.item_count == 0:
+        if bundle.statuses:
+            raise track_lookup.LookupFailure(bundle.statuses[0].reason)
         return None
 
     share_query = build_share_query(source_urls)
@@ -873,7 +924,11 @@ async def _build_inline_collection_result(
         description=card.description,
         text=card.text,
         keyboard=card.keyboard,
-        preview_url=card.preview_url,
+        preview_url=await prepare_preview(
+            card.preview_url,
+            context.application.bot_data.get("kv_store"),
+            fallback=bundle.tracks[0].thumbnail_url if bundle.tracks else None,
+        ),
         thumbnail_url=next(
             (track.thumbnail_url for track in bundle.tracks if track.thumbnail_url),
             None,

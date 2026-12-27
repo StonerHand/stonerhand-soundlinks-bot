@@ -503,6 +503,26 @@
     "ru": "⚙️ Настройки",
     "en": "⚙️ Settings"
   },
+  "queue_open": {
+    "ru": "🕒 Открыть очередь",
+    "en": "🕒 Open queue"
+  },
+  "inline_hint_timeout": {
+    "ru": "Сервис долго отвечает — попробуй ещё раз",
+    "en": "Request timed out — try again"
+  },
+  "inline_hint_region": {
+    "ru": "Релиз недоступен в проверенных регионах",
+    "en": "Unavailable in the regions checked"
+  },
+  "inline_hint_error": {
+    "ru": "Не удалось подготовить карточку — повтори позже",
+    "en": "Cannot prepare the card — try again later"
+  },
+  "inline_hint_limit": {
+    "ru": "До 12 ссылок — раздели подборку",
+    "en": "Up to 12 links — split the collection"
+  },
   "home_queue": {
     "ru": "🕒 В очереди · {count}",
     "en": "🕒 Scheduled · {count}"

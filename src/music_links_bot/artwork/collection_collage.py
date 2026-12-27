@@ -31,8 +31,8 @@ MAX_TOTAL_ARTWORK_BYTES = MAX_COLLAGE_ITEMS * MAX_ARTWORK_BYTES
 MAX_ARTWORK_PIXELS = 12_000_000
 MAX_COLLAGE_SIZE = 1_200
 MAX_SOURCE_URL_LENGTH = 2_048
-MAX_PAYLOAD_LENGTH = 12_000
-MAX_DECODED_PAYLOAD_BYTES = 10_000
+MAX_PAYLOAD_LENGTH = 36_000
+MAX_DECODED_PAYLOAD_BYTES = 26_000
 MAX_PREVIEW_URL_LENGTH = 2_048
 _COMPRESSED_PAYLOAD_PREFIX = b"z"
 _ARTWORK_HOST_SUFFIXES = (
@@ -254,13 +254,39 @@ def _artwork_preview_url(
     signature = _signature(payload, secret, label=label, mode=mode)
     params = {"p": payload, "s": signature, "v": signature_cache_key()}
     if label:
-        # The image function has no Redis: the owner's label travels signed.
         params["l"] = label
     if mode:
         params["m"] = mode
     query = urlencode(params)
     preview_url = f"{public_origin}/api/collage?{query}"
-    return preview_url if len(preview_url) <= MAX_PREVIEW_URL_LENGTH else None
+    if len(preview_url) <= MAX_PREVIEW_URL_LENGTH:
+        return preview_url
+    if len(artwork_urls) > 1 and len(payload) <= MAX_PAYLOAD_LENGTH:
+        return preview_url
+    return None
+
+
+async def prepare_preview(
+    url: str | None, kv, *, fallback: str | None = None
+) -> str | None:
+    """Store only oversized collage payloads. The endpoint still verifies the original signature."""
+    if (
+        not url
+        or len(url) <= MAX_PREVIEW_URL_LENGTH
+        or not is_generated_artwork_url(url)
+    ):
+        return url
+    from urllib.parse import parse_qs
+
+    parsed = urlparse(url)
+    params = {key: values[0] for key, values in parse_qs(parsed.query).items()}
+    payload = params["p"]
+    if kv is not None and await kv.set(
+        "collage:v1:" + params["s"], payload, ttl_seconds=90 * 86400
+    ):
+        params["p"] = "ref"
+        return parsed._replace(query=urlencode(params)).geturl()
+    return fallback
 
 
 def is_generated_artwork_url(url: str | None) -> bool:
@@ -511,15 +537,16 @@ def _draw_play_badge(tile) -> None:
 
 
 def _layout_boxes(count: int, size: int, gap: int) -> list[tuple[int, int, int, int]]:
-    if count >= 7:
-        columns, extra = divmod(count, 3)
+    if count >= 4:
+        rows = 3 if count >= 7 else 2
+        columns, extra = divmod(count, rows)
         return [
             box
-            for row in range(3)
+            for row in range(rows)
             for box in _grid_row_boxes(
                 columns=columns + int(row < extra),
-                top=row * (size + gap) // 3,
-                bottom=(row + 1) * (size + gap) // 3 - gap,
+                top=row * (size + gap) // rows,
+                bottom=(row + 1) * (size + gap) // rows - gap,
                 size=size,
                 gap=gap,
             )
@@ -533,46 +560,7 @@ def _layout_boxes(count: int, size: int, gap: int) -> list[tuple[int, int, int, 
             (middle + gap // 2, 0, size, middle - gap // 2),
             (middle + gap // 2, middle + gap // 2, size, size),
         ]
-    if count == 5:
-        return [
-            *_grid_row_boxes(
-                columns=3,
-                top=0,
-                bottom=middle - gap // 2,
-                size=size,
-                gap=gap,
-            ),
-            *_grid_row_boxes(
-                columns=2,
-                top=middle + gap // 2,
-                bottom=size,
-                size=size,
-                gap=gap,
-            ),
-        ]
-    if count == 6:
-        return [
-            *_grid_row_boxes(
-                columns=3,
-                top=0,
-                bottom=middle - gap // 2,
-                size=size,
-                gap=gap,
-            ),
-            *_grid_row_boxes(
-                columns=3,
-                top=middle + gap // 2,
-                bottom=size,
-                size=size,
-                gap=gap,
-            ),
-        ]
-    return [
-        (0, 0, middle - gap // 2, middle - gap // 2),
-        (middle + gap // 2, 0, size, middle - gap // 2),
-        (0, middle + gap // 2, middle - gap // 2, size),
-        (middle + gap // 2, middle + gap // 2, size, size),
-    ]
+    raise ValueError("A collage needs at least two tiles")
 
 
 def _grid_row_boxes(

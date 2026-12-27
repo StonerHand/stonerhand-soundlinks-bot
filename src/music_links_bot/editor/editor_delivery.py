@@ -125,7 +125,7 @@ async def _schedule_editor_draft(
             [
                 [
                     InlineKeyboardButton(
-                        get_text(lang, "home_queue"),
+                        get_text(lang, "queue_open"),
                         callback_data=encode_callback("queue", "open"),
                     )
                 ]

@@ -11,6 +11,7 @@ from telegram.ext import ContextTypes
 from music_links_bot.artwork.collection_collage import (
     branded_frame_preview_url,
     media_collage_preview_url,
+    prepare_preview,
     video_collage_preview_url,
 )
 from music_links_bot.cards.formatter import (
@@ -181,6 +182,7 @@ async def _send_cards(
     lang: str,
     allow_share: bool,
     requested_count: int | None,
+    kv=None,
     extra_single_row: list[InlineKeyboardButton] | None = None,
 ) -> None:
     """One card for one link, else one collection post with all of them."""
@@ -222,7 +224,11 @@ async def _send_cards(
             ),
         )
         delivery = {
-            "preview_url": (cards.collage and cards.collage(list(items))) or urls[0],
+            "preview_url": await prepare_preview(
+                (cards.collage and cards.collage(list(items))) or urls[0],
+                kv,
+                fallback=urls[0],
+            ),
             "found_count": len(items),
             "requested_count": total,
             "source_urls": tuple(urls),
@@ -255,6 +261,7 @@ async def send_youtube_result(
     lang: str,
     allow_share: bool = True,
     requested_count: int | None = None,
+    kv=None,
 ) -> None:
     await _send_cards(
         bot,
@@ -268,6 +275,7 @@ async def send_youtube_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
     )
 
 
@@ -449,7 +457,11 @@ async def send_mixed_result(
             else media_collage_preview_url(tracks, videos)
         )
         if collage:
-            preview_url = collage
+            preview_url = await prepare_preview(
+                collage,
+                context.application.bot_data.get("kv_store"),
+                fallback=preview_url,
+            )
             videos_in_post = True
     if (
         not videos_in_post
