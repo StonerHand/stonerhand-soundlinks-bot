@@ -158,6 +158,17 @@ class SimplifiedEditorJourneys(unittest.IsolatedAsyncioTestCase):
         assert ("menu", "postsearch") in routes
         assert ("menu", "start") in routes
 
+    async def test_personal_design_without_owner_access(self):
+        context, query = context_for(), query_for()
+        data = context.application.bot_data
+        data["admin_chat_id"] = 99
+        with language_context(None), presentation_context():
+            await dispatch_preferences(
+                query, context, CallbackAction("prefs", "post_style", "modern")
+            )
+            assert (await data["runtime"].get_session(7)).post_style == "modern"
+            assert (await data["runtime"].get_session(99)).post_style == "classic"
+
     async def test_collection_settings_remember_return_target_after_saving(self):
         context, query = context_for(), query_for()
         with language_context(None), presentation_context():

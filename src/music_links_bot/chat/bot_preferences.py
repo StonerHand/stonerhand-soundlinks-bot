@@ -268,11 +268,11 @@ def preferences_view(
             )
         ],
     ]
+    for key in DESIGNS:
+        label = get_text(lang, f"pref_{key}_title")
+        value = get_text(lang, "design_" + getattr(session, key))
+        rows.append([cb(f"{label} · {value}", key)])
     if is_admin:
-        for key in DESIGNS:
-            label = get_text(lang, f"pref_{key}_title")
-            value = get_text(lang, "design_" + getattr(session, key))
-            rows.append([cb(f"{label} · {value}", key)])
         from music_links_bot.artwork.cover_style import brand_label
 
         rows.append(
@@ -340,9 +340,6 @@ async def dispatch_preferences(query, context, action) -> None:
     is_admin = admin_chat_id is not None and admin_chat_id == query.from_user.id
     section = action.action
     if section in DESIGNS:
-        if not is_admin:
-            await query.answer()
-            return
         choices[section] = (section, set(DESIGNS[section]))
     if section in {"defaults", "artwork"}:
         # Old keyboards: these screens merged into the main settings screen.
