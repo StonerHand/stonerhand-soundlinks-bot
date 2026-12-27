@@ -402,20 +402,6 @@ async def dispatch_preferences(query, context, action) -> None:
         value = "" if payload == "inherit" else payload
         if value in allowed:
             if section in DESIGNS:
-                if is_admin:
-                    from music_links_bot.state.state_mutations import mutate_json
-
-                    if runtime.kv is not None:
-                        await mutate_json(
-                            runtime.kv,
-                            DESIGN_KEY,
-                            lambda current: {**(current or {}), field: value},
-                            ttl_seconds=10 * 365 * 86400,
-                        )
-                    else:
-                        context.application.bot_data.setdefault("design_defaults", {})[
-                            field
-                        ] = value
                 session.design_overrides[field] = True
             if field == "post_style":
                 session.default_preset = "cover"
@@ -424,6 +410,20 @@ async def dispatch_preferences(query, context, action) -> None:
                 session.design_overrides["post_style"] = True
             setattr(session, field, value)
             await runtime.save_session(session)
+            if section in DESIGNS and is_admin:
+                from music_links_bot.state.state_mutations import mutate_json
+
+                if runtime.kv is not None:
+                    await mutate_json(
+                        runtime.kv,
+                        DESIGN_KEY,
+                        lambda current: {**(current or {}), field: value},
+                        ttl_seconds=10 * 365 * 86400,
+                    )
+                else:
+                    context.application.bot_data.setdefault("design_defaults", {})[
+                        field
+                    ] = value
             changed = True
     preferred_language.set(session.preferred_lang or None)
     current_presentation.set(preferences_from_session(session))

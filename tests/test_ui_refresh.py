@@ -431,3 +431,53 @@ class OwnerDesignTests(unittest.IsolatedAsyncioTestCase):
                 session = await BotRuntime(kv).get_session(uid)
                 apply_shared_design(session, defaults)
                 assert session.post_style == style and not session.quick_publish
+
+    async def test_owner_can_change_inline_style_from_legacy_session(self):
+        from music_links_bot.chat.bot_preferences import DESIGN_KEY
+        from music_links_bot.core.release_preferences import presentation_context
+
+        kv = MemoryKV()
+        runtime = BotRuntime(kv)
+        key = runtime.session_key(7)
+        kv.values[key] = {
+            "session": {
+                "user_id": 7,
+                "inline_style": "modern",
+                "saved_draft_ids": ["draft"],
+            }
+        }
+        context = context_for(runtime=runtime)
+        with language_context(None), presentation_context():
+            for style in ("editorial", "vinyl", "minimal", "classic"):
+                query = query_for()
+                await dispatch_preferences(
+                    query, context, CallbackAction("prefs", "inline_style", style)
+                )
+                saved = await BotRuntime(kv).get_session(7)
+                assert saved.inline_style == style
+                assert saved.saved_draft_ids == ["draft"]
+                assert (await kv.get_json(DESIGN_KEY))["inline_style"] == style
+                rows = query.edit_message_text.call_args.kwargs[
+                    "reply_markup"
+                ].inline_keyboard
+                assert [
+                    b.text for row in rows for b in row if b.text.startswith("✓")
+                ] == ["✓ " + ("Классика" if style == "classic" else style.title())]
+
+    async def test_missing_design_fields_do_not_mask_real_conflicts(self):
+        from music_links_bot.state.state_mutations import StateConflictError
+
+        kv = MemoryKV()
+        runtime = BotRuntime(kv)
+        kv.values[runtime.session_key(7)] = {
+            "session": {"user_id": 7, "future_field": "keep"}
+        }
+        first = await runtime.get_session(7)
+        other = await BotRuntime(kv).get_session(7)
+        first.inline_style = "vinyl"
+        first.design_overrides["inline_style"] = True
+        await runtime.save_session(first)
+        other.inline_style = "editorial"
+        with self.assertRaises(StateConflictError):
+            await runtime.save_session(other)
+        assert kv.values[runtime.session_key(7)]["session"]["future_field"] == "keep"
