@@ -817,6 +817,7 @@ async def _build_inline_result(
         label=share_label,
     )
     from music_links_bot.core.release_preferences import (
+        card_style,
         current_presentation,
         use_clean_artwork,
     )
@@ -826,7 +827,7 @@ async def _build_inline_result(
     rich_html = None
     rich_media: list[dict[str, object]] | None = None
     if (
-        prefs.inline_style == "modern"
+        card_style(prefs.inline_style) != "classic"
         and not force_classic
         and track.thumbnail_url
         and rich_messages_enabled()
@@ -851,10 +852,14 @@ async def _build_inline_result(
                 hashtags=build_auto_hashtags(track),
                 reply_markup=None,
                 media_id="cover",
+                style=prefs.inline_style,
             )
             rich_media = [{"id": "cover", "media": {"type": "photo", "media": cached}}]
     if prefs.listen_mode == "menu":
         keyboard = await add_release_panel(keyboard, context, track, personal=True)
+    from music_links_bot.cards.keyboards import arrange_card_buttons
+
+    keyboard = arrange_card_buttons(keyboard, prefs.inline_style)
     return _inline_article(
         source_url,
         title=f"{track.artist} — {track.title}",
@@ -868,7 +873,7 @@ async def _build_inline_result(
             history=history,
         ),
         text=format_track_message(
-            track, modern=prefs.inline_style == "modern", include_hashtags=True
+            track, style=prefs.inline_style, include_hashtags=True
         ),
         keyboard=keyboard,
         preview_url=branded_preview

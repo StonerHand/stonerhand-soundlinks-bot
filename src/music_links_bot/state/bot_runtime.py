@@ -20,6 +20,7 @@ from music_links_bot.core.errors import (
     BotFlowError as _BotFlowError,
 )
 from music_links_bot.core.release_preferences import (
+    card_style,
     normalize_annotations,
     normalize_release_tags,
 )
@@ -166,6 +167,7 @@ class UserSession:
     preferred_lang: str = ""
     default_preset: str = ""
     default_hashtags: str = ""
+    design_overrides: dict[str, bool] = field(default_factory=dict)
     post_style: str = "classic"
     inline_style: str = "classic"
     listen_mode: str = "link"
@@ -216,10 +218,24 @@ class UserSession:
                 default_hashtags=_choice(
                     payload.get("default_hashtags"), {"auto", "off"}
                 ),
-                post_style=_choice(payload.get("post_style"), {"classic", "modern"})
-                or "classic",
-                inline_style=_choice(payload.get("inline_style"), {"classic", "modern"})
-                or "classic",
+                design_overrides={
+                    k: True
+                    for k, v in payload["design_overrides"].items()
+                    if isinstance(k, str) and v is True
+                }
+                if isinstance(payload.get("design_overrides"), dict)
+                else {
+                    k: True
+                    for k, default in (
+                        ("post_style", "classic"),
+                        ("inline_style", "classic"),
+                        ("listen_mode", "link"),
+                        ("collection_style", "classic"),
+                    )
+                    if payload.get(k, default) != default
+                },
+                post_style=card_style(payload.get("post_style")),
+                inline_style=card_style(payload.get("inline_style")),
                 listen_mode=_choice(payload.get("listen_mode"), {"link", "menu"})
                 or "link",
                 collection_style=_choice(

@@ -25,6 +25,7 @@ from music_links_bot.core.release_metadata import (
     metadata_url,
 )
 from music_links_bot.core.release_preferences import (
+    card_style,
     current_presentation,
     release_preference_key,
 )
@@ -63,7 +64,7 @@ def format_track_heading(track: TrackMatch) -> str:
     return f"<b>{artist or title}</b>"
 
 
-def format_release_heading(track: TrackMatch, *, modern: bool = False) -> str:
+def format_release_heading(track: TrackMatch, *, style: str = "classic") -> str:
     """ "Artist — Title" in bold, a blank line, then the release details."""
     artist, title = _display_text(track.artist), _display_text(track.title)
     various_artists = track.artist.strip().casefold() in {
@@ -76,15 +77,23 @@ def format_release_heading(track: TrackMatch, *, modern: bool = False) -> str:
         )
     else:
         heading = f"<b>{title}</b>"
-    if modern:
+    style = card_style(style)
+    if style == "minimal":
         heading = f"<b>{title}</b>"
         if artist and not various_artists:
             heading += "\n" + _metadata_link(artist, track.artist_url, "artist")
+    elif style == "editorial":
         heading = f"<blockquote>{heading}</blockquote>"
+    elif style == "vinyl":
+        heading = "◉ " + heading
     lines = []
-    details = release_details(track)
+    details = release_details(track, style=style)
     if details:
-        lines.append(f"{release_emoji(track)} {escape(details)}")
+        lines.append(
+            escape(details)
+            if style == "minimal"
+            else f"{release_emoji(track)} {escape(details)}"
+        )
     # Album membership is provider metadata, never inferred from the song title.
     # A single's "album" carries the song's own name: the line would only
     # repeat the heading.
@@ -122,11 +131,11 @@ def _metadata_link(label: str, url: str | None, kind: str) -> str:
 def format_track_message(
     track: TrackMatch,
     *,
-    modern: bool = False,
+    style: str = "classic",
     include_hashtags: bool = True,
     hashtags: str | None = None,
 ) -> str:
-    heading = format_release_heading(track, modern=modern)
+    heading = format_release_heading(track, style=style)
     text = _with_hashtags(
         [heading],
         hashtags if hashtags is not None else build_auto_hashtags(track),
@@ -811,7 +820,7 @@ def collection_composition(tracks: list[TrackMatch]) -> str:
     return " · ".join(count_label(count, kind) for kind, count in counts.items())
 
 
-def release_details(track: TrackMatch) -> str:
+def release_details(track: TrackMatch, *, style: str = "classic") -> str:
     details = []
     if track.kind == "album":
         kind = release_type(track)
@@ -837,8 +846,18 @@ def release_details(track: TrackMatch) -> str:
             "podcast": ("Podcast", "Подкаст"),
         }.get(track.kind, ("Release", "Релиз"))
         details.append(en_kind if resolve_lang(None) == "en" else ru_kind)
+    if (
+        style == "minimal"
+        and track.kind == "song"
+        and (track.genre or track.duration_ms or track.release_year)
+    ):
+        details.clear()
     if track.release_year and re.fullmatch(r"(?:19|20)\d{2}", str(track.release_year)):
         details.append(str(track.release_year))
+    if style != "classic" and track.genre:
+        genre = " ".join(track.genre.split())[:48]
+        if genre:
+            details.append(genre)
     if (
         track.kind == "album"
         and isinstance(track.track_count, int)

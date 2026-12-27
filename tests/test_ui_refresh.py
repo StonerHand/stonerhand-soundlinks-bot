@@ -404,3 +404,30 @@ class DraftLibraryTests(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn("published_at", draft)
                 else:
                     self.assertIsNone(draft)
+
+
+class OwnerDesignTests(unittest.IsolatedAsyncioTestCase):
+    async def test_owner_defaults_and_private_selection(self):
+        from music_links_bot.chat.bot_preferences import DESIGN_KEY, apply_shared_design
+        from music_links_bot.core.release_preferences import presentation_context
+
+        kv = MemoryKV()
+        context = context_for(runtime=BotRuntime(kv))
+        with language_context(None), presentation_context():
+            for uid, style in [(7, "vinyl"), (8, "editorial")]:
+                query = query_for(uid)
+                await dispatch_preferences(
+                    query, context, CallbackAction("prefs", "post_style", style)
+                )
+                rows = query.edit_message_text.call_args.kwargs[
+                    "reply_markup"
+                ].inline_keyboard
+                assert [
+                    b.text for row in rows for b in row if b.text.startswith("✓")
+                ] == ["✓ " + style.title()]
+            defaults = await kv.get_json(DESIGN_KEY)
+            assert defaults == {"post_style": "vinyl"}
+            for uid, style in [(8, "editorial"), (9, "vinyl")]:
+                session = await BotRuntime(kv).get_session(uid)
+                apply_shared_design(session, defaults)
+                assert session.post_style == style and not session.quick_publish

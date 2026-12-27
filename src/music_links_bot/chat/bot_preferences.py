@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import Application
 
@@ -11,6 +13,7 @@ from music_links_bot.core.i18n import (
 )
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.release_preferences import (
+    CARD_STYLES,
     current_presentation,
     preferences_from_session,
     presentation_context,
@@ -22,6 +25,18 @@ from music_links_bot.state.bot_runtime import BotRuntime, UserSession, encode_ca
 from music_links_bot.state.durable_state import state_scope
 from music_links_bot.state.kvstore import KVUnavailableError
 from music_links_bot.tg.telegram_buttons import button, disabled_button
+
+DESIGN_KEY = "settings:design:v1"
+
+
+def apply_shared_design(session: UserSession, defaults: object) -> None:
+    if not isinstance(defaults, dict):
+        return
+    for key, options in DESIGNS.items():
+        if not session.design_overrides.get(key) and defaults.get(key) in options:
+            setattr(session, key, defaults[key])
+            if key == "post_style":
+                session.default_preset = "cover"
 
 
 class LocalizedApplication(Application):
@@ -37,6 +52,7 @@ class LocalizedApplication(Application):
             user = update.effective_user if isinstance(update, Update) else None
             kv = self.bot_data.get("kv_store")
             try:
+                defaults = self.bot_data.get("design_defaults", {})
                 scope_kwargs: dict = {}
                 session_kwargs: dict = {}
                 batch = getattr(kv, "mget_required", None)
@@ -54,14 +70,19 @@ class LocalizedApplication(Application):
                         apply_stored_label,
                     )
 
-                    generation, session_raw, label = await batch(
+                    generation, session_raw, label, design_raw = await batch(
                         [
                             generation_key(user.id),
                             runtime.session_key(user.id),
                             BRAND_LABEL_KEY,
+                            DESIGN_KEY,
                         ]
                     )
                     apply_stored_label(label)
+                    try:
+                        defaults = json.loads(design_raw or "{}")
+                    except (TypeError, ValueError) as exc:
+                        raise KVUnavailableError("Invalid design settings") from exc
                     scope_kwargs["generation"] = generation
                     session_kwargs["prefetched_raw"] = session_raw
                 async with user_state_scope(kv, user.id if user else 0, **scope_kwargs):
@@ -71,6 +92,7 @@ class LocalizedApplication(Application):
                             lang=resolve_lang(user.language_code),
                             **session_kwargs,
                         )
+                        apply_shared_design(session, defaults)
                         preferred_language.set(session.preferred_lang or None)
                         current_presentation.set(preferences_from_session(session))
                     await super().process_update(update)
@@ -92,7 +114,15 @@ class LocalizedApplication(Application):
 def apply_preferences(draft: dict, session: UserSession) -> None:
     if session.preferred_lang:
         draft["lang"] = session.preferred_lang
-    if session.default_preset:
+    if (
+        session.post_style != "classic" or session.default_preset == "cover"
+    ) and draft.get("item", {}).get("kind") in {
+        "song",
+        "album",
+    }:
+        apply_preset(draft, "cover")
+        draft["delivery_mode"] = "auto"
+    elif session.default_preset:
         apply_preset(draft, session.default_preset)
     if session.default_hashtags:
         draft["hashtags"] = session.default_hashtags == "auto"
@@ -106,6 +136,8 @@ def apply_preferences(draft: dict, session: UserSession) -> None:
         draft["as_photo"] = bool(draft.get("item", {}).get("thumbnail_url"))
         draft["post_style"] = session.post_style
         draft["listen_mode"] = session.listen_mode
+        if session.listen_mode == "menu":
+            draft.pop("platforms", None)
     track = TrackMatch(**draft["item"])
     saved = session.release_tags.get(release_preference_key(track))
     if saved is not None:
@@ -114,8 +146,8 @@ def apply_preferences(draft: dict, session: UserSession) -> None:
 
 
 DESIGNS = {
-    "post_style": ["classic", "modern"],
-    "inline_style": ["classic", "modern"],
+    "post_style": list(CARD_STYLES),
+    "inline_style": list(CARD_STYLES),
     "listen_mode": ["link", "menu"],
     "collection_style": ["classic", "compact", "magazine", "gallery"],
 }
@@ -188,9 +220,9 @@ def preferences_view(
         rows = [
             [
                 disabled_button("✓ " + get_text(lang, label))
-                if current == value
+                if current == value and section not in DESIGNS
                 else cb(
-                    get_text(lang, label),
+                    ("✓ " if current == value else "") + get_text(lang, label),
                     section,
                     ("crate:" if origin == "crate" else "") + (value or "inherit"),
                 )
@@ -210,7 +242,12 @@ def preferences_view(
             rows.append([cb(get_text(lang, "pref_back_collection"), "collection")])
         else:
             rows.append(back_to_settings)
-        return get_text(lang, f"pref_{section}_title"), InlineKeyboardMarkup(rows)
+        title = get_text(lang, f"pref_{section}_title")
+        if section in DESIGNS:
+            title += "\n✓ " + get_text(lang, "design_" + current)
+        if section in DESIGNS and is_admin:
+            title += "\n" + get_text(lang, "design_owner")
+        return title, InlineKeyboardMarkup(rows)
     if section == "collection":
         rows = [
             [
@@ -315,7 +352,10 @@ def preferences_view(
             )
         ]
     )
-    return get_text(lang, "pref_title"), InlineKeyboardMarkup(rows)
+    title = get_text(lang, "pref_title")
+    if is_admin:
+        title += "\n" + get_text(lang, "design_admin")
+    return title, InlineKeyboardMarkup(rows)
 
 
 async def dispatch_preferences(query, context, action) -> None:
@@ -361,6 +401,27 @@ async def dispatch_preferences(query, context, action) -> None:
         field, allowed = choices[action.action]
         value = "" if payload == "inherit" else payload
         if value in allowed:
+            if section in DESIGNS:
+                if is_admin:
+                    from music_links_bot.state.state_mutations import mutate_json
+
+                    if runtime.kv is not None:
+                        await mutate_json(
+                            runtime.kv,
+                            DESIGN_KEY,
+                            lambda current: {**(current or {}), field: value},
+                            ttl_seconds=10 * 365 * 86400,
+                        )
+                    else:
+                        context.application.bot_data.setdefault("design_defaults", {})[
+                            field
+                        ] = value
+                session.design_overrides[field] = True
+            if field == "post_style":
+                session.default_preset = "cover"
+            if field == "default_preset" and value == "longread":
+                session.post_style = "classic"
+                session.design_overrides["post_style"] = True
             setattr(session, field, value)
             await runtime.save_session(session)
             changed = True

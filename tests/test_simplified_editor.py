@@ -164,9 +164,9 @@ class SimplifiedEditorJourneys(unittest.IsolatedAsyncioTestCase):
         data["admin_chat_id"] = 99
         with language_context(None), presentation_context():
             await dispatch_preferences(
-                query, context, CallbackAction("prefs", "post_style", "modern")
+                query, context, CallbackAction("prefs", "post_style", "minimal")
             )
-            assert (await data["runtime"].get_session(7)).post_style == "modern"
+            assert (await data["runtime"].get_session(7)).post_style == "minimal"
             assert (await data["runtime"].get_session(99)).post_style == "classic"
 
     async def test_collection_settings_remember_return_target_after_saving(self):
