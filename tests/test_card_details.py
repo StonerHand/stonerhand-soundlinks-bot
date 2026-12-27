@@ -467,7 +467,11 @@ def test_design_preferences_and_album_roundtrip():
     assert saved.inline_style == "classic"
     for admin in (True, False):
         _, keyboard = preferences_view(saved, lang="ru", is_admin=admin)
-        assert ("post_style" in keyboard.to_json()) == admin
+        actions = keyboard.to_json()
+        for key in ("post_style", "inline_style", "listen_mode", "collection_style"):
+            assert key in actions
+        for key in ("|label", "|quick"):
+            assert (key in actions) == admin
     album = sample(kind="album", track_count=2, track_titles=["A & B", "<C>"])
     draft = new_track_draft(album, chat_id=7, lang="ru")
     apply_preferences(draft, saved)
