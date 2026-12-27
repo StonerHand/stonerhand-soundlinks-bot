@@ -18,13 +18,14 @@ from music_links_bot.artwork.cover_style import (
     photo_branding_enabled,
     signature_cache_key,
 )
+from music_links_bot.core.constants import MAX_LINKS_PER_MESSAGE
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.tg.telegram_gateway import feature_enabled
 from music_links_bot.tg.webhook_secret import secrets_match
 
 COLLAGE_VERSION = "v2"
 MIN_COLLAGE_ITEMS = 2
-MAX_COLLAGE_ITEMS = 6
+MAX_COLLAGE_ITEMS = MAX_LINKS_PER_MESSAGE
 MAX_ARTWORK_BYTES = 3 * 1024 * 1024
 MAX_TOTAL_ARTWORK_BYTES = MAX_COLLAGE_ITEMS * MAX_ARTWORK_BYTES
 MAX_ARTWORK_PIXELS = 12_000_000
@@ -58,7 +59,7 @@ def collection_collage_preview_url(
     base_url: str | None = None,
     signing_secret: str | None = None,
 ) -> str | None:
-    """Build a signed public image URL for a 2–6-cover classic preview."""
+    """Build a signed public image URL for a 2–12-cover classic preview."""
     if not feature_enabled("COLLECTION_COLLAGE_ENABLED", default=True):
         return None
     if len(tracks) < MIN_COLLAGE_ITEMS:
@@ -116,7 +117,7 @@ def video_collage_preview_url(
     )
 
 
-_FLAGS_MODE = re.compile(r"b[01]{2,6}")
+_FLAGS_MODE = re.compile(rf"b[01]{{2,{MAX_COLLAGE_ITEMS}}}")
 
 
 def media_collage_preview_url(
@@ -370,7 +371,7 @@ def compose_collection_collage(
                 with Image.open(io.BytesIO(raw)) as source:
                     if source.width * source.height > MAX_ARTWORK_PIXELS:
                         continue
-                    # Keep only reduced images across iterations, not six
+                    # Keep only reduced images across iterations, not twelve
                     # full-resolution decoded originals at once.
                     source.thumbnail((size, size), Image.Resampling.LANCZOS)
                     image = resources.enter_context(ImageOps.exif_transpose(source))
@@ -510,6 +511,19 @@ def _draw_play_badge(tile) -> None:
 
 
 def _layout_boxes(count: int, size: int, gap: int) -> list[tuple[int, int, int, int]]:
+    if count >= 7:
+        columns, extra = divmod(count, 3)
+        return [
+            box
+            for row in range(3)
+            for box in _grid_row_boxes(
+                columns=columns + int(row < extra),
+                top=row * (size + gap) // 3,
+                bottom=(row + 1) * (size + gap) // 3 - gap,
+                size=size,
+                gap=gap,
+            )
+        ]
     middle = size // 2
     if count == 2:
         return [(0, 0, middle - gap // 2, size), (middle + gap // 2, 0, size, size)]

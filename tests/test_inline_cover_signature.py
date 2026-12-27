@@ -43,7 +43,7 @@ def decoded(url):
 
 
 @pytest.mark.parametrize(
-    "count,same,expected", [(2, False, 2), (6, False, 6), (10, False, 6), (4, True, 1)]
+    "count,same,expected", [(2, False, 2), (6, False, 6), (12, False, 12), (4, True, 1)]
 )
 def test_collection_preview_always_routes_available_cover_through_signature(
     count, same, expected

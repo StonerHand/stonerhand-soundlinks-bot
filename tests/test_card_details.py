@@ -429,3 +429,30 @@ def test_soundtrack_and_other_cards_have_consistent_ru_en_metadata():
         )
     assert "<b>Recording</b>\n\n📺 Video · YouTube · Uploader" in video
     assert "<b>Mix</b>\n\n🎛 Playlist · Apple Music" in playlist
+
+
+@run_async
+async def test_storefront_priority_and_exact_id_fallback():
+    client = SearchClient()
+    await client._client.aclose()
+    countries = []
+
+    def respond(request):
+        country = request.url.params["country"]
+        countries.append(country)
+        return httpx.Response(
+            200, json=apple_payload() if country == "GB" else {"results": []}
+        )
+
+    client._client = httpx.AsyncClient(
+        base_url="https://itunes.apple.com", transport=httpx.MockTransport(respond)
+    )
+    try:
+        result = await client.lookup_release_metadata(
+            APPLE_ALBUM.replace("/us/", "/tr/")
+        )
+        assert result.title == "Unified"
+        assert countries[0] == "TR" and "GB" in countries
+        assert len(set(countries)) == len(countries)
+    finally:
+        await client.aclose()

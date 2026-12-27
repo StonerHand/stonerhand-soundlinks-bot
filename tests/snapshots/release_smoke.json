@@ -56,9 +56,9 @@
     },
     "collection_complete": {
       "buttons": [
-        "1 · A Torinói Ló",
-        "2 · The Lonesome Foghorn Blows",
-        "3 · 1758 Times of Weird Sadness"
+        "01 · A Torinói Ló",
+        "02 · The Lonesome Foghorn Blows",
+        "03 · 1758 Times of Weird Sadness"
       ],
       "checks": {},
       "count": [
@@ -85,9 +85,9 @@
     },
     "collection_partial": {
       "buttons": [
-        "1 · A Torinói Ló",
-        "2 · The Lonesome Foghorn Blows",
-        "3 · 1758 Times of Weird Sadness"
+        "01 · A Torinói Ló",
+        "02 · The Lonesome Foghorn Blows",
+        "03 · 1758 Times of Weird Sadness"
       ],
       "checks": {},
       "count": [
@@ -223,18 +223,20 @@
       "ok": true,
       "preview_host": ""
     },
-    "ten_items_auto": {
+    "twelve_items_auto": {
       "buttons": [
-        "1 · Artist 1 — Track 1 (Live 2001)",
-        "2 · Artist 2 — Track 2 (Live 2001)",
-        "3 · Artist 3 — Track 3 (Live 2001)",
-        "4 · Artist 4 — Track 4 (Live 2001)",
-        "5 · Artist 5 — Track 5 (Live 2001)",
-        "6 · Artist 6 — Track 6 (Live 2001)",
-        "7 · Artist 7 — Track 7 (Live 2001)",
-        "8 · Artist 8 — Track 8 (Live 2001)",
-        "9 · Artist 9 — Track 9 (Live 2001)",
-        "10 · Artist 10 — Track 10 (Live 2001)"
+        "01 · Artist 1 — Track 1 (Live 2001)",
+        "02 · Artist 2 — Track 2 (Live 2001)",
+        "03 · Artist 3 — Track 3 (Live 2001)",
+        "04 · Artist 4 — Track 4 (Live 2001)",
+        "05 · Artist 5 — Track 5 (Live 2001)",
+        "06 · Artist 6 — Track 6 (Live 2001)",
+        "07 · Artist 7 — Track 7 (Live 2001)",
+        "08 · Artist 8 — Track 8 (Live 2001)",
+        "09 · Artist 9 — Track 9 (Live 2001)",
+        "10 · Artist 10 — Track 10 (Live 2001)",
+        "11 · Artist 11 — Track 11 (Live 2001)",
+        "12 · Artist 12 — Track 12 (Live 2001)"
       ],
       "checks": {
         "all_buttons_present": true,
@@ -242,10 +244,12 @@
         "mandatory_type": true
       },
       "count": [
-        10,
-        10
+        12,
+        12
       ],
       "destinations": [
+        "song.link",
+        "song.link",
         "song.link",
         "song.link",
         "song.link",
@@ -260,7 +264,7 @@
       "issues": [],
       "lines": [
         "🎶 Подборка",
-        "10 треков",
+        "12 треков",
         "01 · Artist 1 — Track 1 (Live 2001)",
         "02 · Artist 2 — Track 2 (Live 2001)",
         "03 · Artist 3 — Track 3 (Live 2001)",
@@ -271,24 +275,28 @@
         "08 · Artist 8 — Track 8 (Live 2001)",
         "09 · Artist 9 — Track 9 (Live 2001)",
         "10 · Artist 10 — Track 10 (Live 2001)",
+        "11 · Artist 11 — Track 11 (Live 2001)",
+        "12 · Artist 12 — Track 12 (Live 2001)",
         "#stonerhand #collection #track"
       ],
       "mode": "classic",
       "ok": true,
       "preview_host": ""
     },
-    "ten_items_column": {
+    "twelve_items_column": {
       "buttons": [
-        "1 · Artist 1 — Track 1 (Live 2001)",
-        "2 · Artist 2 — Track 2 (Live 2001)",
-        "3 · Artist 3 — Track 3 (Live 2001)",
-        "4 · Artist 4 — Track 4 (Live 2001)",
-        "5 · Artist 5 — Track 5 (Live 2001)",
-        "6 · Artist 6 — Track 6 (Live 2001)",
-        "7 · Artist 7 — Track 7 (Live 2001)",
-        "8 · Artist 8 — Track 8 (Live 2001)",
-        "9 · Artist 9 — Track 9 (Live 2001)",
-        "10 · Artist 10 — Track 10 (Live 2001)"
+        "01 · Artist 1 — Track 1 (Live 2001)",
+        "02 · Artist 2 — Track 2 (Live 2001)",
+        "03 · Artist 3 — Track 3 (Live 2001)",
+        "04 · Artist 4 — Track 4 (Live 2001)",
+        "05 · Artist 5 — Track 5 (Live 2001)",
+        "06 · Artist 6 — Track 6 (Live 2001)",
+        "07 · Artist 7 — Track 7 (Live 2001)",
+        "08 · Artist 8 — Track 8 (Live 2001)",
+        "09 · Artist 9 — Track 9 (Live 2001)",
+        "10 · Artist 10 — Track 10 (Live 2001)",
+        "11 · Artist 11 — Track 11 (Live 2001)",
+        "12 · Artist 12 — Track 12 (Live 2001)"
       ],
       "checks": {
         "all_buttons_present": true,
@@ -296,10 +304,12 @@
         "mandatory_type": true
       },
       "count": [
-        10,
-        10
+        12,
+        12
       ],
       "destinations": [
+        "song.link",
+        "song.link",
         "song.link",
         "song.link",
         "song.link",
@@ -314,7 +324,7 @@
       "issues": [],
       "lines": [
         "🎶 Подборка",
-        "10 треков",
+        "12 треков",
         "01 · Artist 1 — Track 1 (Live 2001)",
         "02 · Artist 2 — Track 2 (Live 2001)",
         "03 · Artist 3 — Track 3 (Live 2001)",
@@ -325,24 +335,28 @@
         "08 · Artist 8 — Track 8 (Live 2001)",
         "09 · Artist 9 — Track 9 (Live 2001)",
         "10 · Artist 10 — Track 10 (Live 2001)",
+        "11 · Artist 11 — Track 11 (Live 2001)",
+        "12 · Artist 12 — Track 12 (Live 2001)",
         "#stonerhand #collection #track"
       ],
       "mode": "classic",
       "ok": true,
       "preview_host": ""
     },
-    "ten_items_compact": {
+    "twelve_items_compact": {
       "buttons": [
-        "1 · Track 1 (Live 20…",
-        "2 · Track 2 (Live 20…",
-        "3 · Track 3 (Live 20…",
-        "4 · Track 4 (Live 20…",
-        "5 · Track 5 (Live 20…",
-        "6 · Track 6 (Live 20…",
-        "7 · Track 7 (Live 20…",
-        "8 · Track 8 (Live 20…",
-        "9 · Track 9 (Live 20…",
-        "10 · Track 10 (Live 2…"
+        "01 · Track 1 (Live 20…",
+        "02 · Track 2 (Live 20…",
+        "03 · Track 3 (Live 20…",
+        "04 · Track 4 (Live 20…",
+        "05 · Track 5 (Live 20…",
+        "06 · Track 6 (Live 20…",
+        "07 · Track 7 (Live 20…",
+        "08 · Track 8 (Live 20…",
+        "09 · Track 9 (Live 20…",
+        "10 · Track 10 (Live 2…",
+        "11 · Track 11 (Live 2…",
+        "12 · Track 12 (Live 2…"
       ],
       "checks": {
         "all_buttons_present": true,
@@ -350,10 +364,12 @@
         "mandatory_type": true
       },
       "count": [
-        10,
-        10
+        12,
+        12
       ],
       "destinations": [
+        "song.link",
+        "song.link",
         "song.link",
         "song.link",
         "song.link",
@@ -368,7 +384,7 @@
       "issues": [],
       "lines": [
         "🎶 Подборка",
-        "10 треков",
+        "12 треков",
         "01 · Artist 1 — Track 1 (Live 2001)",
         "02 · Artist 2 — Track 2 (Live 2001)",
         "03 · Artist 3 — Track 3 (Live 2001)",
@@ -379,6 +395,8 @@
         "08 · Artist 8 — Track 8 (Live 2001)",
         "09 · Artist 9 — Track 9 (Live 2001)",
         "10 · Artist 10 — Track 10 (Live 2001)",
+        "11 · Artist 11 — Track 11 (Live 2001)",
+        "12 · Artist 12 — Track 12 (Live 2001)",
         "#stonerhand #collection #track"
       ],
       "mode": "classic",
@@ -386,7 +404,7 @@
       "preview_host": ""
     }
   },
-  "contract": 6,
+  "contract": 7,
   "ok": true,
   "service": "publication-release-smoke",
   "ux": {

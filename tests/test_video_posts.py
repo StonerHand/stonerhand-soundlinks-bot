@@ -189,7 +189,7 @@ def test_several_videos_show_a_frame_collage_instead_of_one_player():
     kwargs = send_track_result.await_args.kwargs
     assert "m=v" in kwargs["preview_url"]
     labels = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
-    assert labels[0].startswith("🎬 1 · ") and labels[1].startswith("🎤 2 · ")
+    assert labels[0].startswith("🎬 01 · ") and labels[1].startswith("🎤 02 · ")
 
 
 def test_collage_endpoint_draws_play_badges_for_the_signed_mode():
@@ -288,7 +288,7 @@ def test_several_songs_and_clips_share_one_collage_with_badges_only_on_frames():
     kwargs = send_track_result.await_args.kwargs
     assert "m=b0011" in kwargs["preview_url"]
     labels = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
-    assert any(label.startswith("🎬 3 · ") for label in labels)
+    assert any(label.startswith("🎬 03 · ") for label in labels)
 
 
 def test_collage_with_only_songs_never_uses_the_media_mode():
@@ -316,7 +316,7 @@ def test_six_songs_and_clips_still_get_a_collage_with_frames():
         url = media_collage_preview_url(songs, videos)
     assert url is not None
     query = parse_qs(urlparse(url).query)
-    assert query["m"] == ["b000011"]
+    assert query["m"] == ["b0000001111"]
 
 
 def test_video_kinds_and_pair_heading_are_translated():

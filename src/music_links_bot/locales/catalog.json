@@ -40,8 +40,8 @@
     "ru": "↓ Ниже"
   },
   "crate_empty": {
-    "en": "🎶 <b>Your collection is empty</b>\nCombine up to 10 releases in one post.\n\n<blockquote>Tap “🎶 Add to collection” under a post or send several links at once.</blockquote>",
-    "ru": "🎶 <b>Подборка пока пустая</b>\nСобери до 10 релизов в один пост.\n\n<blockquote>Нажми «🎶 В подборку» под постом или пришли несколько ссылок сразу.</blockquote>"
+    "en": "🎶 <b>Your collection is empty</b>\nCombine up to 12 releases in one post.\n\n<blockquote>Tap “🎶 Add to collection” under a post or send several links at once.</blockquote>",
+    "ru": "🎶 <b>Подборка пока пустая</b>\nСобери до 12 релизов в один пост.\n\n<blockquote>Нажми «🎶 В подборку» под постом или пришли несколько ссылок сразу.</blockquote>"
   },
   "crate_find": {
     "ru": "🔎 Найти первый релиз",
@@ -92,8 +92,8 @@
     "ru": "Возвращено в подборку"
   },
   "crate_title": {
-    "en": "🎶 <b>Collection · {count}/10</b>",
-    "ru": "🎶 <b>Подборка · {count}/10</b>"
+    "en": "🎶 <b>Collection · {count}/12</b>",
+    "ru": "🎶 <b>Подборка · {count}/12</b>"
   },
   "crate_undo": {
     "en": "↩️ Undo removal",
@@ -164,20 +164,20 @@
     "ru": "✓ Обложка сохранена"
   },
   "ed_crate_added": {
-    "en": "Added · {count}/10",
-    "ru": "Добавлено · {count}/10"
+    "en": "Added · {count}/12",
+    "ru": "Добавлено · {count}/12"
   },
   "ed_crate_full": {
-    "ru": "В подборке уже 10 позиций. Удали одну, чтобы добавить этот релиз.",
-    "en": "The collection already has 10 items. Remove one to add this release."
+    "ru": "В подборке уже 12 позиций. Удали одну, чтобы добавить этот релиз.",
+    "en": "The collection already has 12 items. Remove one to add this release."
   },
   "ed_crate_count": {
     "en": "🎶 In collection · {count}",
     "ru": "🎶 В подборке · {count}"
   },
   "ed_crate_exists": {
-    "en": "Already in crate · {count}/10",
-    "ru": "Уже в подборке · {count}/10"
+    "en": "Already in crate · {count}/12",
+    "ru": "Уже в подборке · {count}/12"
   },
   "ed_create_more": {
     "ru": "➕ Новый пост",
@@ -472,8 +472,8 @@
     "en": "{greeting}\n\nSend a link or <code>artist — track</code> and I'll build a post. Several links make a collection."
   },
   "home_body_new": {
-    "ru": "{greeting}\n\nПришли ссылку или <code>артист — трек</code> — соберу пост с обложкой и кнопками всех площадок.\n\nНесколько ссылок — подборка (до 10). Свой текст над ссылкой станет текстом поста. Всё можно изменить перед отправкой.",
-    "en": "{greeting}\n\nSend a link or <code>artist — track</code> and I'll build a post with the cover and buttons for every platform.\n\nSeveral links make a collection (up to 10). Your own text above the link becomes the post text. Everything can be changed before sending."
+    "ru": "{greeting}\n\nПришли ссылку или <code>артист — трек</code> — соберу пост с обложкой и кнопкой прослушивания.\n\nНесколько ссылок — подборка (до 12). Свой текст над ссылкой станет текстом поста. Всё можно изменить перед отправкой.",
+    "en": "{greeting}\n\nSend a link or <code>artist — track</code> and I'll build a post with the cover and a listen button.\n\nSeveral links make a collection (up to 12). Your own text above the link becomes the post text. Everything can be changed before sending."
   },
   "home_continue": {
     "ru": "Продолжить пост",
@@ -564,8 +564,8 @@
     "ru": "🎛 <b>Поддерживаемые источники</b>\n<i>Пришли ссылку — бот сам найдёт остальные площадки.</i>\n\n<b>Музыка и подкасты</b>\n🟢 Spotify · ⚪ Apple Music / Podcasts\n🟠 SoundCloud · 🟦 Deezer\n⚫ Tidal · 🟡 Яндекс Музыка · 🔵 Bandcamp\n\n<b>Видео, эфиры и кино</b>\n🔴 YouTube / YouTube Music · 📻 NTS Radio\n🎬 Netflix, Apple TV+, Disney+ — карточка фильма или сериала с трейлером и саундтреком\n\n<b>Типы материалов</b>\nТреки, альбомы, плейлисты, артисты, подкасты, видео, радиошоу, фильмы и сериалы.\n\n<blockquote>✨ На выходе: обложка, название, теги и кнопки всех найденных площадок.</blockquote>\n\nНет ссылки? Напиши <code>артист — трек</code>."
   },
   "menu_start": {
-    "ru": "🎧 <b>StonerHand SoundLinks</b>\n\nПришли ссылку или <code>артист — трек</code> — соберу пост с обложкой, тегами и кнопками всех площадок.\n\nНесколько ссылок — подборка. Свой текст над ссылкой станет текстом поста.",
-    "en": "🎧 <b>StonerHand SoundLinks</b>\n\nSend a link or <code>artist — track</code> and I'll build a post with the cover, tags and buttons for every platform.\n\nSeveral links make a collection. Your own text above the link becomes the post text."
+    "ru": "🎧 <b>StonerHand SoundLinks</b>\n\nПришли ссылку или <code>артист — трек</code> — соберу пост с обложкой, тегами и кнопкой прослушивания.\n\nНесколько ссылок — подборка. Свой текст над ссылкой станет текстом поста.",
+    "en": "🎧 <b>StonerHand SoundLinks</b>\n\nSend a link or <code>artist — track</code> and I'll build a post with the cover, tags and a listen button.\n\nSeveral links make a collection. Your own text above the link becomes the post text."
   },
   "next": {
     "en": "Next →",
@@ -1048,8 +1048,8 @@
     "en": "🔘 Collection buttons · {value}"
   },
   "pref_layout_title": {
-    "ru": "<b>🔘 Кнопки подборок</b>\nОбщий вид для всех подборок. Длинные названия в режимах «Авто» и «Компактно» займут отдельный ряд. «Только номера» — компактные кнопки 1–10.",
-    "en": "<b>🔘 Collection buttons</b>\nShared layout for all collections. Long titles get their own row in Auto and Compact modes. “Numbers only” shows compact 1–10 buttons."
+    "ru": "<b>🔘 Кнопки подборок</b>\nОбщий вид для всех подборок. Длинные названия в режиме «Компактно» займут отдельный ряд. «Только номера» — компактные кнопки 1–12.",
+    "en": "<b>🔘 Collection buttons</b>\nShared layout for all collections. Long titles get their own row in Compact mode. “Numbers only” shows compact 1–12 buttons."
   },
   "pref_layout_column": {
     "ru": "Одна колонка",
@@ -1308,8 +1308,8 @@
     "en": "no confirmed metadata"
   },
   "crate_links_prompt": {
-    "ru": "Пришли до 10 музыкальных ссылок, каждую с новой строки. Добавлю их в текущую подборку.",
-    "en": "Send up to 10 music links, one per line, to add to your current collection."
+    "ru": "Пришли до 12 музыкальных ссылок, каждую с новой строки. Добавлю их в текущую подборку.",
+    "en": "Send up to 12 music links, one per line, to add to your current collection."
   },
   "crate_replace_prompt": {
     "ru": "Пришли одну ссылку на трек или альбом для замены выбранной позиции.",
@@ -1324,8 +1324,8 @@
     "en": "🔄 Replace"
   },
   "crate_added_count": {
-    "ru": "Добавлено: {added} из {total}. Дубли пропущены, в подборке не больше 10 позиций.",
-    "en": "Added {added} of {total}. Duplicates were skipped; collections hold up to 10 items."
+    "ru": "Добавлено: {added} из {total}. Дубли пропущены, в подборке не больше 12 позиций.",
+    "en": "Added {added} of {total}. Duplicates were skipped; collections hold up to 12 items."
   },
   "input_choose": {
     "ru": "Вижу новую музыкальную ссылку. Сейчас открыт ввод правки — что сделать со ссылкой?",
@@ -1404,8 +1404,8 @@
     "en": "Could not build the release card. Try another link or come back later."
   },
   "guest_too_many": {
-    "ru": "В одной подборке помещается до 10 ссылок. Раздели их на несколько подборок.",
-    "en": "A collection supports up to 10 links. Split these into several collections."
+    "ru": "В одной подборке помещается до 12 ссылок. Раздели их на несколько подборок.",
+    "en": "A collection supports up to 12 links. Split these into several collections."
   },
   "guest_help": {
     "ru": "Пришли музыкальную ссылку или «артист — трек» вместе с упоминанием бота. Можно ответить упоминанием на сообщение со ссылкой.",

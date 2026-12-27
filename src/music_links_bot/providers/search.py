@@ -340,7 +340,41 @@ class SearchClient:
         item_id = _apple_item_id(source_url)
         if item_id is None:
             return None
-        params = {"id": item_id, "country": self._country}
+        storefront = urlparse(source_url).path.lstrip("/").split("/", 1)[0].upper()
+        countries = [self._country.upper(), "GB", "US", "DE", "KZ", "TR"]
+        if len(storefront) == 2 and storefront.isascii() and storefront.isalpha():
+            countries.insert(0, storefront)
+        primary, *others = dict.fromkeys(countries)
+
+        async def lookup(country: str) -> SearchCandidate | None:
+            try:
+                async with asyncio.timeout(1.0):
+                    return await self._apple_store_lookup(
+                        item_id, country, include_tracks
+                    )
+            except TimeoutError:
+                return None
+
+        try:
+            async with asyncio.timeout(2.5):
+                candidate = await lookup(primary)
+                if candidate is not None:
+                    return candidate
+                for start in range(0, len(others), 2):
+                    results = await asyncio.gather(
+                        *(lookup(c) for c in others[start : start + 2])
+                    )
+                    for result in results:
+                        if result is not None:
+                            return result
+        except TimeoutError:
+            LOGGER.debug("Apple storefront lookup timed out")
+        return None
+
+    async def _apple_store_lookup(
+        self, item_id: str, country: str, include_tracks: bool
+    ) -> SearchCandidate | None:
+        params = {"id": item_id, "country": country}
         if include_tracks:
             params.update(entity="song", limit="200")
         try:
