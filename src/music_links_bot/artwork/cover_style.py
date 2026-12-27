@@ -33,7 +33,7 @@ def brand_label(default: str = "@stonerhand") -> str:
 
 
 def signature_cache_key() -> str:
-    value = f"signature-v2:{photo_branding_enabled()}:{brand_label()}"
+    value = f"signature-v3:{photo_branding_enabled()}:{brand_label()}"
     return hashlib.sha256(value.encode()).hexdigest()[:12]
 
 
@@ -58,7 +58,7 @@ def apply_cover_signature(image, *, label: str):
         draw = ImageDraw.Draw(overlay)
         bar_height = int(height * 0.18)
         for row in range(bar_height):
-            alpha = int(190 * (row / bar_height))
+            alpha = int(95 * (row / bar_height))
             draw.line(
                 [
                     (0, height - bar_height + row),
@@ -70,7 +70,7 @@ def apply_cover_signature(image, *, label: str):
             draw.text(
                 (int(width * 0.05), height - int(bar_height * 0.60)),
                 label[:160],
-                font=_font(max(1, int(height * 0.05))),
+                font=_font(max(1, int(height * 0.0375))),
                 fill=(255, 255, 255, 235),
             )
         rgba = resources.enter_context(image.convert("RGBA"))

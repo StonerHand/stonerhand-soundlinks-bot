@@ -10,6 +10,7 @@ from telegram import InlineKeyboardMarkup
 
 from music_links_bot.cards.formatter import format_collection_message
 from music_links_bot.core.models import TrackMatch, VideoMatch
+from music_links_bot.core.release_preferences import card_style
 from music_links_bot.publishing.publication_model import MusicPublication
 from music_links_bot.tg.telegram_gateway import (
     capability_available,
@@ -434,6 +435,51 @@ def _tracklist(track: TrackMatch) -> str:
     return f"<details><summary>{label}</summary><p>{body}</p></details>"
 
 
+def _styled_card(
+    track: TrackMatch,
+    style: str,
+    media: str,
+    hashtags: str | None,
+    reply_markup,
+    lead: str = "",
+) -> str:
+    from music_links_bot.cards.formatter import release_details
+    from music_links_bot.core.release_presentation import (
+        compact_release_title,
+        release_emoji,
+    )
+
+    title = html.escape(MusicPublication.track_title(track))
+    details = html.escape(release_details(track, style=style))
+    if style == "minimal":
+        heading = f"<p><b>{html.escape(compact_release_title(track.title))}</b>"
+        if track.artist and track.artist.casefold().strip() not in {
+            "various artists",
+            "various",
+            "разные исполнители",
+        }:
+            heading += f"<br/>{html.escape(track.artist)}"
+        pieces = [media, heading + "</p>"]
+    elif style == "editorial":
+        pieces = [f"<h2>{title}</h2>", media]
+    else:
+        pieces = [media, f"<p><b>{title}</b></p>"]
+    if lead:
+        pieces.append(sanitize_rich_fragment(lead))
+    if details:
+        icon = "" if style == "minimal" else release_emoji(track) + " "
+        pieces.append(f"<p>{icon}{details}</p>")
+    if listing := _tracklist(track):
+        pieces.append(listing)
+    if style == "vinyl":
+        pieces.append("<hr/>")
+    if hashtags:
+        pieces.append(f"<footer>{html.escape(hashtags)}</footer>")
+    if buttons := rich_button_rows_html(reply_markup):
+        pieces.append(buttons)
+    return _bounded_rich_html([piece for piece in pieces if piece])
+
+
 def build_rich_card_html(
     draft: dict,
     track: TrackMatch,
@@ -446,12 +492,14 @@ def build_rich_card_html(
         lead_html=str(draft.get("prefix") or "") if draft.get("quote") else "",
         hashtags=hashtags or "",
     )
-    if (
-        draft.get("post_style") == "modern"
-        and track.thumbnail_url
-        and not publication.media
-    ):
-        return ""
+    style = card_style(draft.get("post_style"))
+    if style != "classic":
+        media = _media_block(publication)
+        if track.thumbnail_url and not media:
+            return ""
+        return _styled_card(
+            track, style, media, hashtags, reply_markup, publication.lead_html
+        )
     return build_music_publication_html(
         publication, reply_markup=reply_markup, tracklist=_tracklist(track)
     )
@@ -463,25 +511,23 @@ def build_rich_inline_card_html(
     hashtags: str | None,
     reply_markup: InlineKeyboardMarkup | object | None,
     media_id: str | None = None,
+    style: str = "classic",
 ) -> str:
     """Build an inline-safe rich card.
 
     Inline rich results may reference only files already uploaded to Telegram.
     A remote artwork URL must therefore never leak into this payload.
     """
+    safe_id = re.sub(r"[^A-Za-z0-9_-]", "", media_id or "")[:64]
+    media = f'<figure><img src="tg://photo?id={safe_id}"/></figure>' if safe_id else ""
+    if card_style(style) != "classic":
+        return _styled_card(track, card_style(style), media, hashtags, reply_markup)
     title = MusicPublication.track_title(track)
     pieces = [f"<h1>{html.escape(title)}</h1>"]
     if details := MusicPublication.track_details(track):
         pieces.append(f"<p>{details}</p>")
-    if media_id:
-        safe_media_id = re.sub(r"[^A-Za-z0-9_-]", "", media_id)[:64]
-        if safe_media_id:
-            pieces.append(
-                "<figure>"
-                f'<img src="tg://photo?id={safe_media_id}"/>'
-                f"<figcaption>{html.escape(title)}</figcaption>"
-                "</figure>"
-            )
+    if media:
+        pieces.append(media)
     if listing := _tracklist(track):
         pieces.append(listing)
     buttons = rich_button_rows_html(reply_markup)

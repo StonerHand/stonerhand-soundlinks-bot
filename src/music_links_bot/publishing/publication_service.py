@@ -10,6 +10,7 @@ from telegram.error import BadRequest, Forbidden, RetryAfter, TelegramError
 from music_links_bot.cards.publication_contract import require_valid_publication
 from music_links_bot.core.draft_model import prepare_publication_draft
 from music_links_bot.core.models import TrackMatch
+from music_links_bot.core.release_preferences import card_style
 from music_links_bot.publishing.channel_templates import save_channel_template
 from music_links_bot.publishing.chat_access import PublishAccess, check_publish_access
 from music_links_bot.publishing.publication_preflight import validate_publication
@@ -224,6 +225,9 @@ class PublicationService:
                 keyboard, self.context, track, personal=True
             )
 
+        from music_links_bot.cards.keyboards import arrange_card_buttons
+
+        keyboard = arrange_card_buttons(keyboard, draft.get("post_style", "classic"))
         if view.source_audio_file_id:
             return await self._send_audio(
                 draft,
@@ -363,7 +367,7 @@ class PublicationService:
         if (
             not rich_messages_enabled()
             or delivery_mode == "classic"
-            or (as_photo and draft.get("post_style") != "modern")
+            or (as_photo and card_style(draft.get("post_style")) == "classic")
             or track.kind == "video"
         ):
             return False, None

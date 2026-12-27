@@ -1791,10 +1791,6 @@
     "ru": "Классика",
     "en": "Classic"
   },
-  "design_modern": {
-    "ru": "Современный",
-    "en": "Modern"
-  },
   "design_link": {
     "ru": "Открывать ссылку",
     "en": "Open link"
@@ -1830,5 +1826,25 @@
   "pref_collection_style_title": {
     "ru": "Вид подборки",
     "en": "Collection style"
+  },
+  "design_minimal": {
+    "ru": "Minimal",
+    "en": "Minimal"
+  },
+  "design_editorial": {
+    "ru": "Editorial",
+    "en": "Editorial"
+  },
+  "design_vinyl": {
+    "ru": "Vinyl",
+    "en": "Vinyl"
+  },
+  "design_owner": {
+    "ru": "Ваш выбор задаёт общий вид для тех, кто не выбрал свой вариант.",
+    "en": "Your choice sets the default for users without a personal selection."
+  },
+  "design_admin": {
+    "ru": "👑 Владелец · четыре настройки оформления задают общий вид бота.",
+    "en": "👑 Owner · the four design settings set bot defaults."
   }
 }

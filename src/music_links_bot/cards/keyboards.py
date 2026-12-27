@@ -744,6 +744,29 @@ def _single_url_keyboard(
     )
 
 
+def arrange_card_buttons(
+    keyboard: InlineKeyboardMarkup, style: str
+) -> InlineKeyboardMarkup:
+    from music_links_bot.core.release_preferences import card_style
+
+    style = card_style(style)
+    rows = keyboard.inline_keyboard
+    if (
+        style == "classic"
+        or len(rows) < 2
+        or len(rows[0]) != 1
+        or len(rows[1]) != 1
+        or rows[1][0].url != CHANNEL_URL
+    ):
+        return keyboard
+    if style == "vinyl":
+        return InlineKeyboardMarkup([rows[0], *rows[2:]])
+    channel = _url_button(
+        "↗ Channel" if resolve_lang(None) == "en" else "↗ Канал", url=CHANNEL_URL
+    )
+    return InlineKeyboardMarkup([[rows[0][0], channel], *rows[2:]])
+
+
 def _channel_button() -> InlineKeyboardButton:
     return _url_button(CHANNEL_BUTTON_TEXT, url=CHANNEL_URL)
 

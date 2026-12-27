@@ -13,6 +13,7 @@ from music_links_bot.cards.publication_budget import (
 from music_links_bot.cards.publication_contract import RenderedPublication
 from music_links_bot.core.constants import PLATFORM_LABELS
 from music_links_bot.core.models import TrackMatch
+from music_links_bot.core.release_preferences import card_style
 from music_links_bot.core.text_utils import normalize_hashtag
 
 
@@ -100,7 +101,7 @@ def build_publication_view(
     prefix = str(draft.get("prefix") or "")
     body = format_track_message(
         track,
-        modern=draft.get("post_style") == "modern",
+        style=card_style(draft.get("post_style")),
         include_hashtags=hashtags is not None,
         hashtags=hashtags,
     )
@@ -144,7 +145,10 @@ def build_publication_view(
             "auto"
             if (
                 draft.get("publication_mode") == "longread"
-                or (draft.get("post_style") == "modern" and not has_custom_cover)
+                or (
+                    card_style(draft.get("post_style")) != "classic"
+                    and not has_custom_cover
+                )
             )
             and draft.get("delivery_mode") != "classic"
             else "classic"

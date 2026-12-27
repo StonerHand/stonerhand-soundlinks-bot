@@ -84,7 +84,7 @@ def test_a_wide_still_keeps_its_shape_and_gets_the_footer():
         top = rgb.getpixel((FRAME_SIZE[0] - 20, 20))
         footer = rgb.getpixel((FRAME_SIZE[0] - 20, FRAME_SIZE[1] - 5))
         assert top[2] > 180
-        assert footer[2] < top[2] - 80  # the dark signature gradient
+        assert 55 < top[2] - footer[2] < 100  # the dark signature gradient
         # The label is drawn in white over the footer's left side.
         label_box = rgb.crop((40, FRAME_SIZE[1] - 110, 400, FRAME_SIZE[1] - 20))
         assert label_box.convert("L").getextrema()[1] > 200

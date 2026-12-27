@@ -14,6 +14,13 @@ from music_links_bot.core.text_utils import normalize_hashtag
 from music_links_bot.core.url_utils import cache_key_for_url
 
 MAX_RELEASE_PREFERENCES = 60
+CARD_STYLES = ("classic", "minimal", "editorial", "vinyl")
+
+
+def card_style(value: object) -> str:
+    if value == "modern":
+        return "minimal"
+    return value if isinstance(value, str) and value in CARD_STYLES else "classic"
 
 
 @dataclass(frozen=True, slots=True)

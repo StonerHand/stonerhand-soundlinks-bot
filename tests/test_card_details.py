@@ -462,7 +462,7 @@ def test_design_preferences_and_album_roundtrip():
     from music_links_bot.chat.bot_preferences import preferences_view
     from music_links_bot.publishing.rich_rendering import build_rich_card_html
 
-    owner = UserSession(7, post_style="modern", listen_mode="menu")
+    owner = UserSession(7, post_style="minimal", listen_mode="menu")
     saved = UserSession.from_dict(owner.payload())
     assert saved.inline_style == "classic"
     for admin in (True, False):
@@ -476,7 +476,7 @@ def test_design_preferences_and_album_roundtrip():
     draft = new_track_draft(album, chat_id=7, lang="ru")
     apply_preferences(draft, saved)
     restored = normalize_track_draft(draft)
-    assert restored["listen_mode"] == "menu" and restored["post_style"] == "modern"
+    assert restored["listen_mode"] == "menu" and restored["post_style"] == "minimal"
     assert restored["item"]["track_titles"] == album.track_titles
     assert "<blockquote expandable>01 · A &amp; B" in format_track_message(album)
     assert "<details>" in build_rich_card_html(
@@ -508,7 +508,7 @@ async def test_personal_inline_both_cover_paths():
     ctx = ContextStub()
     with (
         presentation_context(
-            PresentationPreferences(inline_style="modern", listen_mode="menu")
+            PresentationPreferences(inline_style="minimal", listen_mode="menu")
         ),
         patch(
             "music_links_bot.lookup.track_lookup._lookup_tracks",
@@ -531,5 +531,50 @@ async def test_personal_inline_both_cover_paths():
             == "file"
         )
         fallback = await _build_inline_result(TRACK, ctx, force_classic=True)
-        assert "<blockquote>" in fallback.input_message_content.message_text
+        assert "<b>Dig</b>" in fallback.input_message_content.message_text
         assert fallback.input_message_content.link_preview_options.url
+
+
+@pytest.mark.parametrize("style", ["minimal", "editorial", "vinyl"])
+def test_card_designs_share_markup_and_override_old_template(style):
+    from music_links_bot.cards.keyboards import (
+        _build_link_keyboard,
+        arrange_card_buttons,
+    )
+    from music_links_bot.publishing.rich_rendering import (
+        build_rich_card_html,
+        build_rich_inline_card_html,
+    )
+
+    track = sample(genre="Rock & Pop", duration_ms=222000)
+    draft = new_track_draft(track, chat_id=7, lang="ru")
+    draft.update(
+        publication_mode="longread", delivery_mode="classic", platforms=["spotify"]
+    )
+    apply_preferences(draft, UserSession(7, post_style=style, listen_mode="menu"))
+    assert (
+        draft["publication_mode"] == "card"
+        and draft["delivery_mode"] == "auto"
+        and "platforms" not in draft
+    )
+    for result in (
+        build_rich_card_html(draft, track, hashtags="#track", reply_markup=None),
+        build_rich_inline_card_html(
+            track, style=style, media_id="cover", hashtags="#track", reply_markup=None
+        ),
+    ):
+        assert result.count("Dig") == 1 and "figcaption" not in result
+        assert "Rock &amp; Pop" in result and "3:42" in result and "2026" in result
+        assert result.startswith("<h2>") == (style == "editorial")
+        assert ("<hr/>" in result) == (style == "vinyl")
+    keyboard = arrange_card_buttons(
+        _build_link_keyboard(track.links, include_channel_button=True), style
+    )
+    assert len(keyboard.inline_keyboard[0]) == (1 if style == "vinyl" else 2)
+
+
+def test_old_design_version():
+    assert (
+        UserSession.from_dict({"user_id": 7, "post_style": "modern"}).post_style
+        == "minimal"
+    )

@@ -748,13 +748,16 @@ async def _send_track_matches(
         keyboard = await add_release_panel(
             keyboard, context, track, personal=prefs.listen_mode == "menu", lang=lang
         )
+        from music_links_bot.cards.keyboards import arrange_card_buttons
+
+        keyboard = arrange_card_buttons(keyboard, prefs.post_style)
         await _send_track_result(
             context.bot,
             message,
             user_prefix
             + format_track_message(
                 track,
-                modern=prefs.post_style == "modern",
+                style=prefs.post_style,
                 include_hashtags=include_hashtags,
             ),
             preview_url=branded_artwork_preview_url(track.thumbnail_url)
