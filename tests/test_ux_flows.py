@@ -498,11 +498,11 @@ def test_edit_in_bot_link_opens_a_private_draft_of_that_release():
     from telegram import InlineKeyboardMarkup
 
     from music_links_bot.chat.release_panel import (
-        add_release_panel,
         edit_in_bot_url,
         start_release_panel,
     )
     from music_links_bot.core.models import TrackMatch
+    from music_links_bot.publishing.release_menu import add_release_panel
 
     track = TrackMatch(
         artist="Sleep",

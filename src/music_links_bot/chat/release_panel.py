@@ -18,9 +18,6 @@ from music_links_bot.cards.keyboards import _build_link_keyboard
 from music_links_bot.cards.sharing import track_share_url
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.core.models import TrackMatch
-from music_links_bot.publishing.release_menu import (
-    add_release_panel as add_release_panel,
-)
 from music_links_bot.tg.telegram_gateway import TelegramApiGateway
 from music_links_bot.tg.telegram_text import telegram_text_length
 from music_links_bot.tg.telegram_updates import native_field

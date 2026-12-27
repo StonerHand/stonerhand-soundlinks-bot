@@ -738,11 +738,11 @@ async def _send_track_matches(
                 ),
                 label=get_text(lang, "share_post"),
             )
-        from music_links_bot.chat.release_panel import add_release_panel
         from music_links_bot.core.release_preferences import (
             current_presentation,
             use_clean_artwork,
         )
+        from music_links_bot.publishing.release_menu import add_release_panel
 
         prefs = current_presentation.get()
         keyboard = await add_release_panel(
