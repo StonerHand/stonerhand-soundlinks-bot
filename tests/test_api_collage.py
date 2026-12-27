@@ -71,4 +71,19 @@ class CollageApiTests(unittest.TestCase):
         payload = json.loads(target.wfile.getvalue())
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["service"], "collection-collage")
-        self.assertEqual(payload["layouts"], [2, 3, 4, 5, 6])
+        self.assertEqual(payload["layouts"], list(range(2, 13)))
+
+
+def test_missing_frame_and_full_length_mode():
+    from unittest.mock import Mock
+
+    for mode in ("v", "b000000111111"):
+        target = Mock(headers={}, path="/api/collage?m=" + mode)
+        url = "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"
+        with (
+            patch("api.collage.decode_collage_payload", return_value=[url]) as decode,
+            patch("api.collage._fetch_sharpest", return_value=None),
+        ):
+            handler.do_GET(target)
+        assert decode.call_args.kwargs["mode"] == mode
+        target.send_response.assert_called_once_with(302)

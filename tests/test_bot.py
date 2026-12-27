@@ -802,9 +802,9 @@ class BotKeyboardTests(unittest.TestCase):
         )
 
         rows = keyboard.inline_keyboard
-        self.assertEqual(rows[0][0].text, "1 · Youth Code — Transitions")
+        self.assertEqual(rows[0][0].text, "01 · Youth Code — Transitions")
         self.assertEqual(rows[0][0].url, "https://song.link/track-1")
-        self.assertEqual(rows[1][0].text, "2 · Show Me The Body — Camp Orchestra")
+        self.assertEqual(rows[1][0].text, "02 · Show Me The Body — Camp Orchestra")
         self.assertEqual(rows[1][0].url, "https://song.link/track-2")
         self.assertEqual(len(rows), 2)
 
@@ -831,8 +831,8 @@ class BotKeyboardTests(unittest.TestCase):
         self.assertEqual(
             [[button.text for button in row] for row in rows],
             [
-                ["1 · There's No Other Way - 2012 Remaster"],
-                ["2 · Fool - 2012 Remaster"],
+                ["01 · There's No Other Way - 2012 Remaster"],
+                ["02 · Fool - 2012 Remaster"],
             ],
         )
 
@@ -1011,7 +1011,7 @@ class BotKeyboardTests(unittest.TestCase):
         button_texts = [
             button.text for row in keyboard.inline_keyboard for button in row
         ]
-        self.assertEqual(button_texts, ["1 · Youth Code — Transitions"])
+        self.assertEqual(button_texts, ["01 · Youth Code — Transitions"])
         self.assertFalse(keyboard.inline_keyboard[0][0].api_kwargs)
 
     def test_youtube_keyboard_can_hide_channel_button(self) -> None:
@@ -1106,12 +1106,12 @@ class BotKeyboardTests(unittest.TestCase):
         )
 
         rows = keyboard.inline_keyboard
-        self.assertEqual(rows[0][0].text, "1 · Dark Energy")
+        self.assertEqual(rows[0][0].text, "01 · Dark Energy")
         self.assertEqual(rows[0][0].url, "https://www.nts.live/shows/example")
         self.assertIsNone(rows[0][0].style)
-        # Short labels share a row in the default two-column layout.
-        self.assertEqual(rows[0][1].text, "🎤 2 · Live Session")
-        self.assertIsNone(rows[0][1].style)
+        # Each release gets a separate row.
+        self.assertEqual(rows[1][0].text, "🎤 02 · Live Session")
+        self.assertIsNone(rows[1][0].style)
 
     def test_mixed_collection_repairs_an_untrusted_release_page(self) -> None:
         keyboard = _build_mixed_collection_keyboard(
@@ -1398,7 +1398,7 @@ class BotKeyboardTests(unittest.TestCase):
 
         # The post lists the full title; the button cuts a very long one.
         button_text = keyboard.inline_keyboard[0][0].text
-        self.assertEqual(button_text, "1 · A Very Long Artist Name For The Same Rea…")
+        self.assertEqual(button_text, "01 · A Very Long Artist Name For The Same Rea…")
         self.assertEqual(len(keyboard.inline_keyboard[0]), 1)
 
     def test_spotify_episode_fallback_builds_podcast_match(self) -> None:
@@ -2913,7 +2913,8 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("#stonerhand #collection #playlist #video", message.replies[0])
         keyboard = message.reply_kwargs[0]["reply_markup"].inline_keyboard
         self.assertEqual(
-            [b.text for b in keyboard[0]], ["1 · Women of Punk", "🎤 2 · Melon"]
+            [row[0].text for row in keyboard[:2]],
+            ["01 · Women of Punk", "🎤 02 · Melon"],
         )
         record_mixed.assert_called_once()
 
@@ -2936,7 +2937,8 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("#stonerhand #collection #radio #video", message.replies[0])
         keyboard = message.reply_kwargs[0]["reply_markup"].inline_keyboard
         self.assertEqual(
-            [b.text for b in keyboard[0]], ["1 · Dark Energy w/ Guest", "🎤 2 · Melon"]
+            [row[0].text for row in keyboard[:2]],
+            ["01 · Dark Energy w/ Guest", "🎤 02 · Melon"],
         )
         record_mixed.assert_called_once()
 

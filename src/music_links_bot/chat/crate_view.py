@@ -6,6 +6,7 @@ from html import escape
 
 from telegram import InlineKeyboardMarkup
 
+from music_links_bot.core.constants import MAX_LINKS_PER_MESSAGE
 from music_links_bot.core.i18n import get_text
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.state.bot_crate import crate_item_key, crate_revision
@@ -122,7 +123,7 @@ def _crate_text(items: list[dict], lang: str, *, title: str, selected) -> str:
     from music_links_bot.cards.collection_plan import collection_check_text
 
     heading = (
-        f"🎶 <b>{escape(title)} · {len(items)}/10</b>"
+        f"🎶 <b>{escape(title)} · {len(items)}/{MAX_LINKS_PER_MESSAGE}</b>"
         if title
         else get_text(lang, "crate_title").replace("{count}", str(len(items)))
     )

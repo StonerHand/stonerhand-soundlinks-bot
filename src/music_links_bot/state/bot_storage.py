@@ -5,6 +5,7 @@ import secrets
 import time
 from copy import deepcopy
 
+from music_links_bot.core.constants import MAX_LINKS_PER_MESSAGE
 from music_links_bot.core.draft_model import normalize_track_draft
 from music_links_bot.state.durable_state import delete_value, read_json
 from music_links_bot.state.kvstore import KVStore
@@ -205,7 +206,7 @@ async def store_retry_sources(
     payload = {
         "user_id": int(user_id),
         "expires_at": int(time.time()) + RETRY_TTL_SECONDS,
-        "urls": [str(url) for url in urls if url][:10],
+        "urls": [str(url) for url in urls if url][:MAX_LINKS_PER_MESSAGE],
     }
     if completed:
         payload["completed"] = completed

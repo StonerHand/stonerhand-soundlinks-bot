@@ -190,21 +190,21 @@ def test_meaningful_versions_are_preserved_in_text_and_buttons(title):
         # The post text keeps the whole version; the button starts the same.
         assert title in format_collection_message(releases)
         label = _build_collection_keyboard(releases).inline_keyboard[0][0].text
-        assert title.startswith(label.removeprefix("1 · ").removesuffix("…"))
+        assert title.startswith(label.removeprefix("01 · ").removesuffix("…"))
 
 
-@pytest.mark.parametrize("layout,rows", [("column", 10), ("auto", 5), ("compact", 5)])
-def test_ten_item_layouts_preserve_order_and_destinations(layout, rows):
-    tracks = [track(index) for index in range(1, 11)]
+@pytest.mark.parametrize("layout,rows", [("column", 12), ("auto", 12), ("compact", 6)])
+def test_twelve_item_layouts_preserve_order_and_destinations(layout, rows):
+    tracks = [track(index) for index in range(1, 13)]
     with presentation_context(PresentationPreferences(layout=layout)):
         keyboard = _build_collection_keyboard(tracks)
         text = format_collection_message(tracks)
     assert len(keyboard.inline_keyboard) == rows
     buttons = [button for row in keyboard.inline_keyboard for button in row]
-    assert len(buttons) == 10
+    assert len(buttons) == 12
     assert [button.url for button in buttons] == [item.page_url for item in tracks]
     for index, button in enumerate(buttons, start=1):
-        assert button.text == f"{index} · Song {index}"
+        assert button.text == f"{index:02} · Song {index}"
         assert f"<code>{index:02}</code> · Song {index}" in text
 
 

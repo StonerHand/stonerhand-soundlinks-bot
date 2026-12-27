@@ -112,7 +112,7 @@ def main() -> int:
             failures.append(f"collage status={status} ok={payload.get('ok')}")
         if payload.get("service") != "collection-collage":
             failures.append("collage service identity is invalid")
-        if payload.get("layouts") != [2, 3, 4, 5, 6]:
+        if payload.get("layouts") != list(range(2, 13)):
             failures.append("collage layouts are incomplete")
         if "application/json" not in content_type:
             failures.append("collage content-type is not JSON")
@@ -126,7 +126,7 @@ def main() -> int:
             failures.append(f"publication smoke status={status} ok={payload.get('ok')}")
         if payload.get("service") != "publication-release-smoke":
             failures.append("publication smoke service identity is invalid")
-        if payload.get("contract") != 6:
+        if payload.get("contract") != 7:
             failures.append("publication smoke contract is outdated")
         cases = payload.get("cases") or {}
         expected_cases = {
@@ -134,9 +134,9 @@ def main() -> int:
             "soundcloud_source_only",
             "collection_complete",
             "soundtrack_metadata",
-            "ten_items_column",
-            "ten_items_auto",
-            "ten_items_compact",
+            "twelve_items_column",
+            "twelve_items_auto",
+            "twelve_items_compact",
             "collection_partial",
             "inline_share",
             "channel_keyboard",

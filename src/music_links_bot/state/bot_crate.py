@@ -5,6 +5,7 @@ import json
 from copy import deepcopy
 from typing import Any
 
+from music_links_bot.core.constants import MAX_LINKS_PER_MESSAGE
 from music_links_bot.state.bot_storage import remember_bounded
 from music_links_bot.state.durable_state import (
     delete_value,
@@ -17,7 +18,7 @@ from music_links_bot.state.kvstore import KVStore
 from music_links_bot.state.state_mutations import StateConflictError, mutate_json
 
 CRATE_TTL_SECONDS = 14 * 24 * 3600
-MAX_CRATE_ITEMS = 10
+MAX_CRATE_ITEMS = MAX_LINKS_PER_MESSAGE
 MAX_MEMORY_CRATES = 500
 CRATE_SCHEMA_VERSION = 2
 CRATE_TITLE_TTL_SECONDS = CRATE_TTL_SECONDS

@@ -246,40 +246,40 @@ def build_release_smoke_report() -> dict[str, object]:
             "seo_removed": "Compilation by" not in soundtrack.title,
         },
     )
-    ten = [
+    twelve = [
         _track(
             f"Track {index} (Live 2001)",
             f"Artist {index}",
             spotify_id=f"release{index}",
             artwork=f"https://i.scdn.co/cover{index}.jpg",
         )
-        for index in range(1, 11)
+        for index in range(1, 13)
     ]
     for layout in ("column", "auto", "compact"):
         with presentation_context(PresentationPreferences(layout=layout)):
-            text = format_collection_message(ten)
-            keyboard = _build_collection_keyboard(ten)
-        cases["ten_items_" + layout] = _summarize(
+            text = format_collection_message(twelve)
+            keyboard = _build_collection_keyboard(twelve)
+        cases["twelve_items_" + layout] = _summarize(
             RenderedPublication(
                 text=text,
                 keyboard=keyboard,
-                found_count=10,
-                requested_count=10,
+                found_count=12,
+                requested_count=12,
                 content_kind="collection",
             ),
             extra_checks={
                 "all_items_present": len(re.findall(r"^<code>\d+</code> ", text, re.M))
-                == 10,
+                == 12,
                 "mandatory_type": "#collection" in text,
                 "all_buttons_present": sum(len(row) for row in keyboard.inline_keyboard)
-                == 10,
+                == 12,
             },
         )
     ux = _build_ui_contract()
     return {
         "ok": all(bool(case["ok"]) for case in cases.values()) and bool(ux["ok"]),
         "service": "publication-release-smoke",
-        "contract": 6,
+        "contract": 7,
         "cases": cases,
         "ux": ux,
     }

@@ -80,7 +80,7 @@ def test_default_collection_buttons_keep_titles() -> None:
     with presentation_context():
         keyboard = _build_collection_keyboard(_tracks(2))
 
-    assert _texts(keyboard) == [["1 · Song 1", "2 · Song 2"]]
+    assert _texts(keyboard) == [["01 · Song 1"], ["02 · Song 2"]]
 
 
 def test_video_buttons_keep_only_the_song_name() -> None:
@@ -97,10 +97,10 @@ def test_compact_titles_are_cut_to_fit_two_columns() -> None:
     with presentation_context(PresentationPreferences(layout="compact")):
         assert (
             _collection_label(8, "Взаимно Познакомиться", "📺")
-            == "📺 8 · Взаимно Познаком…"
+            == "📺 08 · Взаимно Познаком…"
         )
-        assert _collection_label(1, "Заложник Ритма - Демо") == "1 · Заложник Ритма…"
-        assert _collection_label(2, "Котик") == "2 · Котик"
+        assert _collection_label(1, "Заложник Ритма - Демо") == "01 · Заложник Ритма…"
+        assert _collection_label(2, "Котик") == "02 · Котик"
 
 
 def test_wide_layouts_name_the_artist_and_keep_long_titles() -> None:
@@ -123,10 +123,10 @@ def test_wide_layouts_name_the_artist_and_keep_long_titles() -> None:
     for layout in ("auto", "column"):
         with presentation_context(PresentationPreferences(layout=layout)):
             assert _texts(_build_collection_keyboard(tracks)) == [
-                ["1 · Editors — Surface, Echo & Sound"],
-                ["2 · DIIV — ZIRP!"],
+                ["01 · Editors — Surface, Echo & Sound"],
+                ["02 · DIIV — ZIRP!"],
             ]
     with presentation_context(PresentationPreferences(layout="compact")):
         assert _texts(_build_collection_keyboard(tracks)) == [
-            ["1 · Surface, Echo &…", "2 · ZIRP!"]
+            ["01 · Surface, Echo &…", "02 · ZIRP!"]
         ]

@@ -66,7 +66,7 @@ def draft():
 
 
 class FinalReleaseStateTests(unittest.IsolatedAsyncioTestCase):
-    async def test_full_crate_does_not_claim_an_eleventh_release_was_added(self):
+    async def test_full_crate_does_not_claim_a_thirteenth_release_was_added(self):
         from music_links_bot.editor.editor_delivery import (
             _add_editor_item_to_crate,
         )
@@ -74,7 +74,7 @@ class FinalReleaseStateTests(unittest.IsolatedAsyncioTestCase):
         ctx = context(None)
         entries = [
             {"draft_id": str(index), "item": {"title": str(index)}}
-            for index in range(10)
+            for index in range(12)
         ]
         await save_crate(ctx.application.bot_data, 7, entries)
         request = SimpleNamespace(
@@ -92,7 +92,7 @@ class FinalReleaseStateTests(unittest.IsolatedAsyncioTestCase):
             await _add_editor_item_to_crate(request)
         self.assertFalse(request.draft.get("in_crate"))
         self.assertEqual(await load_crate(ctx.application.bot_data, 7), entries)
-        self.assertIn("10 позиций", request.query.answer.await_args.args[0])
+        self.assertIn("12 позиций", request.query.answer.await_args.args[0])
         self.assertTrue(request.query.answer.await_args.kwargs["show_alert"])
 
     async def test_storage_failure_answers_inline_query_without_stale_results(self):

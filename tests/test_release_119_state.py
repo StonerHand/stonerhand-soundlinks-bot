@@ -128,11 +128,11 @@ class Release119StateTests(unittest.IsolatedAsyncioTestCase):
             await begin_delivery(ctx(kv), {**draft(), "editor_draft_id": "d"}, 7)
         self.assertFalse(kv.values)
 
-    async def test_100_simultaneous_users_keep_their_own_ten_item_limit(self):
+    async def test_100_simultaneous_users_keep_their_own_twelve_item_limit(self):
         kv = RedisModel()
 
         async def fill(user):
-            for batch in range(3):
+            for batch in range(4):
                 await asyncio.gather(
                     *(
                         add_to_crate(
@@ -145,8 +145,8 @@ class Release119StateTests(unittest.IsolatedAsyncioTestCase):
                     )
                 )
             items = await load_crate(ctx(kv).application.bot_data, user)
-            self.assertEqual(len(items), 10)
-            self.assertEqual(len({entry["draft_id"] for entry in items}), 10)
+            self.assertEqual(len(items), 12)
+            self.assertEqual(len({entry["draft_id"] for entry in items}), 12)
             self.assertTrue(
                 all(entry["draft_id"].startswith(f"{user}_") for entry in items)
             )
@@ -169,10 +169,10 @@ class Release119StateTests(unittest.IsolatedAsyncioTestCase):
             {"0", "1"},
         )
 
-    async def test_concurrent_additions_respect_ten_item_limit(self):
+    async def test_concurrent_additions_respect_twelve_item_limit(self):
         kv = RedisModel()
         context = ctx(kv)
-        for i in range(9):
+        for i in range(11):
             await add_to_crate(
                 context.application.bot_data, 7, draft_id=str(i), item={"title": str(i)}
             )
@@ -184,11 +184,11 @@ class Release119StateTests(unittest.IsolatedAsyncioTestCase):
                     draft_id=str(i),
                     item={"title": str(i)},
                 )
-                for i in (9, 10)
+                for i in (11, 12)
             )
         )
         self.assertEqual(sum(added for _, added in results), 1)
-        self.assertEqual(len(await load_crate(context.application.bot_data, 7)), 10)
+        self.assertEqual(len(await load_crate(context.application.bot_data, 7)), 12)
 
     async def test_stale_position_moves_and_removes_the_original_item(self):
         data = ctx(RedisModel()).application.bot_data

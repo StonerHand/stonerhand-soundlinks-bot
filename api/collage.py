@@ -21,6 +21,7 @@ from music_links_bot.artwork.branding import compose_cover
 from music_links_bot.artwork.collection_collage import (
     FRAME_MODE,
     MAX_ARTWORK_BYTES,
+    MAX_COLLAGE_ITEMS,
     VIDEO_MODE,
     collage_play_flags,
     compose_collection_collage,
@@ -56,7 +57,7 @@ class handler(BaseHTTPRequestHandler):
 
         signature = query.get("s", [""])[0]
         label_override = query.get("l", [""])[0][:MAX_BRAND_LABEL_LENGTH] or None
-        mode = query.get("m", [""])[0][:8] or None
+        mode = query.get("m", [""])[0][: MAX_COLLAGE_ITEMS + 1] or None
         urls = decode_collage_payload(
             query.get("p", [""])[0],
             signature,
@@ -77,9 +78,8 @@ class handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
-        # All covers download at once: six sequential-ish fetches made the
-        # first preview slow enough for Telegram to give up on it.
-        with ThreadPoolExecutor(max_workers=len(urls)) as executor:
+        # Match the HTTP connection pool even for a full collection.
+        with ThreadPoolExecutor(max_workers=min(8, len(urls))) as executor:
             fetched = list(executor.map(_fetch_sharpest, urls))
         # Keep the ▶ flags attached to their own frame if one download fails.
         flags = collage_play_flags(mode, len(fetched))
@@ -88,7 +88,7 @@ class handler(BaseHTTPRequestHandler):
         ]
         images = [image for image, _flag in pairs]
         label = label_override or brand_label()
-        if len(urls) == 1 and mode in {FRAME_MODE, VIDEO_MODE}:
+        if images and len(urls) == 1 and mode in {FRAME_MODE, VIDEO_MODE}:
             # A film still or a video frame keeps the screen's 16:9 shape; a
             # video also gets its ▶ badge.
             collage = compose_frame(
@@ -142,7 +142,9 @@ def _collage_health_payload() -> dict[str, object]:
         source = io.BytesIO()
         Image.new("RGB", (4, 4), (18, 18, 20)).save(source, "PNG")
         sample = source.getvalue()
-        rendered = compose_collection_collage([sample, sample], size=32, gap=2)
+        rendered = compose_collection_collage(
+            [sample] * MAX_COLLAGE_ITEMS, size=32, gap=2
+        )
         renderer = f"Pillow {Image.__version__}"
     except (ImportError, OSError, TypeError, ValueError):
         rendered = None
@@ -150,7 +152,7 @@ def _collage_health_payload() -> dict[str, object]:
     return {
         "ok": rendered is not None,
         "service": "collection-collage",
-        "layouts": [2, 3, 4, 5, 6],
+        "layouts": list(range(2, MAX_COLLAGE_ITEMS + 1)),
         "renderer": renderer,
         "max_artwork_bytes": MAX_ARTWORK_BYTES,
     }

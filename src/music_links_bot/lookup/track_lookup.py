@@ -38,7 +38,7 @@ from music_links_bot.providers.soundcloud import (
 )
 
 LOGGER = logging.getLogger(__name__)
-_BATCH_LOOKUP_CONCURRENCY = 5
+_BATCH_LOOKUP_CONCURRENCY = 6
 _BATCH_LOOKUP_START_INTERVAL_SECONDS = 0.08
 _BATCH_RETRY_DELAY_SECONDS = 0.2
 _BATCH_ITEM_TIMEOUT_SECONDS = 8.5
@@ -199,7 +199,7 @@ async def _lookup_tracks_detailed(
     next_start_at = loop.time()
 
     async def pace_provider_start() -> None:
-        """Spread a batch burst without reducing the ten-link capacity."""
+        """Spread a batch burst without reducing the twelve-link capacity."""
         nonlocal next_start_at
         async with start_lock:
             now = loop.time()
@@ -221,9 +221,9 @@ async def _lookup_tracks_detailed(
                 await pace_provider_start()
                 if item_deadline is None:
                     # Queue wait must not consume a source's own timeout. This
-                    # guarantees that slow URLs at the start of a ten-link
-                    # batch cannot starve otherwise fast followers. Five
-                    # paced slots also let all ten accepted sources receive
+                    # guarantees that slow URLs at the start of a twelve-link
+                    # batch cannot starve otherwise fast followers. Six
+                    # paced slots also let all twelve accepted sources receive
                     # their full deadline within the webhook budget.
                     item_deadline = loop.time() + _BATCH_ITEM_TIMEOUT_SECONDS
                 remaining = item_deadline - loop.time()
@@ -276,7 +276,7 @@ async def _lookup_tracks_detailed(
     # Resolve independent provider fallbacks concurrently. In particular,
     # exact MusicBrainz enrichment is rate-limited internally; starting all
     # fallbacks together lets later items hit their own short deadline instead
-    # of making a ten-link collection wait for ten sequential timeouts.
+    # of making a twelve-link collection wait for ten sequential timeouts.
     fallback_indexes = [
         index
         for index, result in enumerate(results)

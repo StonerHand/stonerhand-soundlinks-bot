@@ -605,7 +605,7 @@ def _collection_label(index: int, title: str, icon: str = "") -> str:
         ):
             cut = cut[:-1]
         name = cut.rstrip(" -–—·,.:") + "…"
-    label = f"{index} · {name}"
+    label = f"{index:02} · {name}"
     return f"{icon} {label}" if icon else label
 
 
@@ -628,7 +628,11 @@ def _number_keypad(
         if match is None:
             return None
         icon = match.group("icon")
-        label = f"{icon} {match.group('number')}" if icon else match.group("number")
+        label = (
+            f"{icon} {int(match.group('number'))}"
+            if icon
+            else str(int(match.group("number")))
+        )
         keys.append(
             TelegramInlineKeyboardButton.de_json(
                 {**button.to_dict(), "text": label}, None
@@ -651,7 +655,7 @@ def _adaptive_collection_rows(
         keypad = _number_keypad(buttons)
         if keypad:
             return keypad
-    if layout == "column":
+    if layout in WIDE_COLLECTION_LAYOUTS:
         return [[button] for button in buttons]
     rows: list[list[InlineKeyboardButton]] = []
     pending: InlineKeyboardButton | None = None

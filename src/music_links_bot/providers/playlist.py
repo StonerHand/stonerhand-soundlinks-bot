@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 import httpx
 
 from music_links_bot.core.cache import TTLCache
-from music_links_bot.core.constants import HTTP_HEADERS
+from music_links_bot.core.constants import HTTP_HEADERS, MAX_LINKS_PER_MESSAGE
 from music_links_bot.core.metadata_cleaning import clean_spotify_metadata_title
 from music_links_bot.core.models import PlaylistMatch
 from music_links_bot.core.url_utils import (
@@ -18,7 +18,7 @@ from music_links_bot.core.url_utils import (
     is_spotify_playlist_url,
 )
 
-MAX_PLAYLIST_IMPORT_TRACKS = 10
+MAX_PLAYLIST_IMPORT_TRACKS = MAX_LINKS_PER_MESSAGE
 PLAYLIST_IMPORT_TIMEOUT_SECONDS = 2.0
 _SPOTIFY_TRACK_RE = re.compile(
     r"(?:https://open\.spotify\.com/track/|spotify:track:)([A-Za-z0-9]{10,32})"

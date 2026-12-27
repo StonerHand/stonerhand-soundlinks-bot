@@ -34,6 +34,10 @@ CASES = {
         "https://open.spotify.com/album/5Z9iiGl2FcIfa3BMiv6OIw",
         "Whenever You Need Somebody",
     ),
+    "Apple TR Deluxe": (
+        "https://music.apple.com/tr/album/my-love-is-cool-deluxe-edition/1079485448",
+        "My Love Is Cool",
+    ),
     "Apple Witness": (
         "https://music.apple.com/tr/album/witness/1703729138?i=1703729139",
         "Witness",

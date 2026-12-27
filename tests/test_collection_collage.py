@@ -230,3 +230,22 @@ class CollectionCollageTests(unittest.TestCase):
                 sum(abs(a - b) for a, b in zip(sample, expected, strict=True)),
                 80,
             )
+
+
+def test_every_layout_renders_all_tiles_in_order():
+    from music_links_bot.artwork.collection_collage import _layout_boxes
+
+    covers = [_image_bytes((i * 20, 50, 80)) for i in range(12)]
+    for count in range(2, 13):
+        raw = compose_collection_collage(covers[:count], size=360, gap=4)
+        boxes = _layout_boxes(count, 360, 4)
+        assert len(boxes) == count
+        with Image.open(io.BytesIO(raw)) as image:
+            for i, (lft, top, right, bottom) in enumerate(boxes):
+                assert (
+                    abs(
+                        image.getpixel(((lft + right) // 2, (top + bottom) // 2))[0]
+                        - 20 * i
+                    )
+                    < 5
+                )
