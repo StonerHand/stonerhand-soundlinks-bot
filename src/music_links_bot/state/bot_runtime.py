@@ -503,6 +503,11 @@ class BotRuntime:
                     if isinstance(payload, dict)
                     else session._baseline
                 )
+                # Compare the same schema on both sides, including defaults absent in old sessions.
+                if isinstance(current, dict) and (
+                    latest := UserSession.from_dict(current)
+                ):
+                    current = {**current, **latest.payload()}
                 data = (
                     merge_fields(current, session._baseline, desired)
                     if session._baseline
