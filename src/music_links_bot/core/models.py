@@ -9,6 +9,18 @@ from music_links_bot.core.metadata_cleaning import (
 )
 
 
+def album_titles(values: object, count: int | None) -> list[str]:
+    if (
+        not isinstance(values, list)
+        or not count
+        or len(values) != count
+        or count > 100
+        or not all(isinstance(v, str) and v.strip() and len(v) <= 512 for v in values)
+    ):
+        return []
+    return [" ".join(v.split()) for v in values]
+
+
 @dataclass(slots=True)
 class TrackMatch:
     title: str
@@ -28,6 +40,7 @@ class TrackMatch:
     isrc: str | None = None
     upc: str | None = None
     hub_unavailable: bool = False
+    track_titles: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # Spotify's public metadata sometimes returns an SEO page title such
@@ -39,6 +52,11 @@ class TrackMatch:
                 or self.release_format
             )
         self.track_count = positive_track_count(self.track_count)
+        self.track_titles = (
+            album_titles(self.track_titles, self.track_count)
+            if self.kind == "album"
+            else []
+        )
         from music_links_bot.core.release_metadata import duration_ms, metadata_url
 
         self.album_url = metadata_url(self.album_url, "album")

@@ -100,6 +100,7 @@ def build_publication_view(
     prefix = str(draft.get("prefix") or "")
     body = format_track_message(
         track,
+        modern=draft.get("post_style") == "modern",
         include_hashtags=hashtags is not None,
         hashtags=hashtags,
     )
@@ -141,7 +142,10 @@ def build_publication_view(
         prefer_large_preview=bool(draft.get("large_preview")),
         delivery_mode=(
             "auto"
-            if draft.get("publication_mode") == "longread"
+            if (
+                draft.get("publication_mode") == "longread"
+                or (draft.get("post_style") == "modern" and not has_custom_cover)
+            )
             and draft.get("delivery_mode") != "classic"
             else "classic"
         ),

@@ -277,6 +277,7 @@ class SpotifyClient:
                 details = parse_spotify_embed(
                     url, html, expected_count=match.track_count
                 )
+                match.track_titles = details.track_titles
                 match.duration_ms = details.duration_ms
                 match.artist_url = match.artist_url or details.artist_url
 
@@ -423,7 +424,8 @@ def parse_spotify_embed(
         or expected_count
     )
     duration = duration_ms(entity.get("duration"))
-    if normalized_kind == "album" and duration is None and count:
+    titles = []
+    if normalized_kind == "album" and count:
         tracks = entity.get("trackList")
         if (
             isinstance(tracks, list)
@@ -432,7 +434,9 @@ def parse_spotify_embed(
         ):
             durations = [duration_ms(t.get("duration")) for t in tracks]
             identities = {t.get("uri") for t in tracks if isinstance(t.get("uri"), str)}
-            if len(identities) == count and all(durations):
+            if len(identities) == count:
+                titles = [t.get("title") or t.get("name") for t in tracks]
+            if duration is None and len(identities) == count and all(durations):
                 duration = sum(durations)
     artist_items = entity.get("artists")
     artist_link = None
@@ -460,6 +464,7 @@ def parse_spotify_embed(
         else None,
         album_title=str(entity.get("albumName") or "") or None,
         track_count=count,
+        track_titles=titles,
         duration_ms=duration,
         artist_url=artist_link,
         album_url=spotify_entity_url(entity.get("albumUri"), "album"),

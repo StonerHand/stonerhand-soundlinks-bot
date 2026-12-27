@@ -32,7 +32,7 @@ from music_links_bot.lookup.track_lookup import (
 )
 from music_links_bot.providers.search import (
     SearchClient,
-    _complete_album_duration,
+    _album_metadata,
     _extract_release_candidates,
 )
 from music_links_bot.providers.spotify import (
@@ -153,13 +153,13 @@ def test_apple_collection_link_does_not_reopen_selected_track():
 
 def test_album_duration_requires_every_unique_track_with_duration():
     payload = apple_payload()
-    assert _complete_album_duration(payload, "101", 2) == 400000
-    assert _complete_album_duration(payload, "101", 3) is None
+    assert _album_metadata(payload, "101", 2)[0] == 400000
+    assert _album_metadata(payload, "101", 3)[0] is None
     payload["results"][2]["trackId"] = 102
-    assert _complete_album_duration(payload, "101", 2) is None
+    assert _album_metadata(payload, "101", 2)[0] is None
     payload["results"][2]["trackId"] = 104
     payload["results"][2].pop("trackTimeMillis")
-    assert _complete_album_duration(payload, "101", 2) is None
+    assert _album_metadata(payload, "101", 2)[0] is None
 
 
 @run_async
@@ -456,3 +456,76 @@ async def test_storefront_priority_and_exact_id_fallback():
         assert len(set(countries)) == len(countries)
     finally:
         await client.aclose()
+
+
+def test_design_preferences_and_album_roundtrip():
+    from music_links_bot.chat.bot_preferences import preferences_view
+    from music_links_bot.publishing.rich_rendering import build_rich_card_html
+
+    owner = UserSession(7, post_style="modern", listen_mode="menu")
+    saved = UserSession.from_dict(owner.payload())
+    assert saved.inline_style == "classic"
+    for admin in (True, False):
+        _, keyboard = preferences_view(saved, lang="ru", is_admin=admin)
+        assert ("post_style" in keyboard.to_json()) == admin
+    album = sample(kind="album", track_count=2, track_titles=["A & B", "<C>"])
+    draft = new_track_draft(album, chat_id=7, lang="ru")
+    apply_preferences(draft, saved)
+    restored = normalize_track_draft(draft)
+    assert restored["listen_mode"] == "menu" and restored["post_style"] == "modern"
+    assert restored["item"]["track_titles"] == album.track_titles
+    assert "<blockquote expandable>01 · A &amp; B" in format_track_message(album)
+    assert "<details>" in build_rich_card_html(
+        draft, album, hashtags=None, reply_markup=None
+    )
+    assert "expandable" not in format_track_message(
+        sample(kind="album", track_count=3, track_titles=["a"])
+    )
+    assert _album_metadata(apple_payload(), "101", 2)[1] == ["Dig", "Another"]
+
+
+def test_collection_styles_preserve_all_releases():
+    from music_links_bot.cards.formatter import format_collection_message
+
+    variants = set()
+    for style in ("classic", "compact", "gallery", "magazine"):
+        with presentation_context(PresentationPreferences(collection_style=style)):
+            text = format_collection_message(
+                [sample(title=f"Song {i}") for i in range(12)]
+            )
+            assert "Song 11" in text and "Song 0" in text
+            assert ("expandable" in text) == (style == "compact")
+            variants.add(text)
+    assert len(variants) == 4
+
+
+@run_async
+async def test_personal_inline_both_cover_paths():
+    ctx = ContextStub()
+    with (
+        presentation_context(
+            PresentationPreferences(inline_style="modern", listen_mode="menu")
+        ),
+        patch(
+            "music_links_bot.lookup.track_lookup._lookup_tracks",
+            AsyncMock(return_value=([sample()], [])),
+        ),
+        patch(
+            "music_links_bot.artwork.telegram_media_cache.get_cached_file_id",
+            AsyncMock(return_value="file"),
+        ),
+        patch(
+            "music_links_bot.chat.bot_inline.rich_messages_enabled", return_value=True
+        ),
+    ):
+        result = await _build_inline_result(TRACK, ctx)
+        assert result.reply_markup.inline_keyboard[0][0].callback_data.startswith(
+            "release:open:"
+        )
+        assert (
+            result.input_message_content["rich_message"]["media"][0]["media"]["media"]
+            == "file"
+        )
+        fallback = await _build_inline_result(TRACK, ctx, force_classic=True)
+        assert "<blockquote>" in fallback.input_message_content.message_text
+        assert fallback.input_message_content.link_preview_options.url

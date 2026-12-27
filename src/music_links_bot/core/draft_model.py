@@ -79,6 +79,12 @@ def _normalize_track_item(value: dict) -> DraftTrackItem:
 
     if count := positive_track_count(value.get("track_count")):
         item["track_count"] = count
+        from music_links_bot.core.models import album_titles
+
+        if item["kind"] == "album" and (
+            titles := album_titles(value.get("track_titles"), count)
+        ):
+            item["track_titles"] = titles
     from music_links_bot.core.release_metadata import duration_ms, metadata_url
 
     for key, kind in (("album_url", "album"), ("artist_url", "artist")):
@@ -99,6 +105,7 @@ class DraftTrackItem(TypedDict, total=False):
     release_year: str | None
     thumbnail_url: str | None
     album_title: str | None
+    track_titles: list[str]
     track_count: int | None
     album_url: str | None
     artist_url: str | None
@@ -135,6 +142,8 @@ class TrackDraft(TypedDict, total=False):
     can_publish: bool
     preset: str
     publication_mode: str
+    post_style: str
+    listen_mode: str
     delivery_mode: str
     custom_cover_file_id: str
     custom_cover_unique_id: str

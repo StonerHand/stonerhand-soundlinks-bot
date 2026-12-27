@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
-from dataclasses import asdict
 from time import time
 
 from telegram import (
@@ -21,13 +18,10 @@ from music_links_bot.cards.keyboards import _build_link_keyboard
 from music_links_bot.cards.sharing import track_share_url
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.core.models import TrackMatch
-from music_links_bot.core.url_utils import direct_platform_links
-from music_links_bot.state.bot_storage import remember_bounded
 from music_links_bot.tg.telegram_gateway import TelegramApiGateway
 from music_links_bot.tg.telegram_text import telegram_text_length
 from music_links_bot.tg.telegram_updates import native_field
 
-PANEL_TTL = 180 * 24 * 3600
 TOKEN_RE = re.compile(r"^[a-f0-9]{32}$")
 
 
@@ -48,42 +42,6 @@ def copy_rows(track, *, lang):
         for key, value in (("copy_release_name", label), ("copy_release_link", link))
         if value and telegram_text_length(value) <= 256
     ]
-
-
-async def add_release_panel(keyboard, context, track, *, inline=False, lang="ru"):
-    if not track.links or track.kind not in {"song", "album", "podcast"}:
-        return keyboard
-    payload = asdict(track)
-    payload["links"] = direct_platform_links(track.links)
-    token = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[
-        :32
-    ]
-    bot_data = context.application.bot_data
-    cache = bot_data.setdefault("release_panels", {})
-    cached = cache.get(token)
-    if cached is None or cached[0] <= time():
-        kv = bot_data.get("kv_store")
-        if kv is not None and not await kv.set_json(
-            "release-panel:v1:" + token, payload, ttl_seconds=PANEL_TTL
-        ):
-            return keyboard
-        remember_bounded(cache, token, (time() + PANEL_TTL, payload), max_size=500)
-    label = get_text(lang, "release_panel_open")
-    if inline:
-        username = getattr(context.bot, "username", None)
-        if not username:
-            return keyboard
-        button = InlineKeyboardButton(
-            label, url=f"https://t.me/{username}?start=release_{token}"
-        )
-    else:
-        button = InlineKeyboardButton(label, callback_data="release:open:" + token)
-    rows = [list(row) for row in keyboard.inline_keyboard]
-    if rows and len(rows[-1]) == 1 and rows[-1][0].switch_inline_query is not None:
-        rows[-1].append(button)
-    else:
-        rows.append([button])
-    return InlineKeyboardMarkup(rows)
 
 
 async def load_panel(context, token):
@@ -118,6 +76,7 @@ def panel_view(track, *, lang, close=False, edit_url=None):
         hub_unavailable=track.hub_unavailable,
         release_kind=track.kind,
         release_format=track.release_format,
+        platform_selection=list(track.links),
         max_visible_platforms=len(track.links),
     )
     rows = [

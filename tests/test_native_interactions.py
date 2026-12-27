@@ -23,7 +23,6 @@ from music_links_bot.chat.inline_feedback import (
     remember_results,
 )
 from music_links_bot.chat.release_panel import (
-    add_release_panel,
     copy_rows,
     load_panel,
     release_panel_callback,
@@ -47,6 +46,7 @@ from music_links_bot.lookup.lookup_control import (
 from music_links_bot.lookup.lookup_models import LookupBundle
 from music_links_bot.lookup.lookup_recovery import merge_recovered
 from music_links_bot.providers.search import SearchCandidate, SearchClient
+from music_links_bot.publishing.release_menu import add_release_panel
 from music_links_bot.tg.telegram_updates import ALLOWED_UPDATES
 
 URL = "https://open.spotify.com/track/one"

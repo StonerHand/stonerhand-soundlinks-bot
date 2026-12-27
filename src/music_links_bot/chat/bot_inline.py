@@ -119,7 +119,13 @@ async def _inline_sources_without_link(
 
 
 async def _page_results(
-    page_urls: list[str], context, *, lang: str, channel_safe: bool, history: bool
+    page_urls: list[str],
+    context,
+    *,
+    lang: str,
+    channel_safe: bool,
+    history: bool,
+    force_classic: bool = False,
 ) -> list[InlineQueryResultArticle | InlineQueryResultPhoto]:
     outcomes = await asyncio.gather(
         *(
@@ -129,6 +135,7 @@ async def _page_results(
                 lang=lang,
                 channel_safe=channel_safe,
                 history=history,
+                force_classic=force_classic,
             )
             for source_url in page_urls
         ),
@@ -315,6 +322,7 @@ async def inline_query_handler(
                 classic_results = await _page_results(
                     page_urls,
                     context,
+                    force_classic=True,
                     lang=lang,
                     channel_safe=channel_safe,
                     history=history_mode,
@@ -615,9 +623,9 @@ async def _build_inline_result(
     lang: str = "ru",
     channel_safe: bool = False,
     history: bool = False,
+    force_classic: bool = False,
 ) -> InlineQueryResultArticle | InlineQueryResultPhoto | None:
-    """Single-release inline result: always an article whose link preview is
-    the signed cover, so it needs no separate classic fallback."""
+    """Use a signed preview until the branded Telegram photo is cached."""
     bot_data = context.application.bot_data
     share_query = build_share_query([source_url])
     share_label = get_text(lang, "share_post")
@@ -808,8 +816,45 @@ async def _build_inline_result(
         share_query=share_query,
         label=share_label,
     )
-    from music_links_bot.core.release_preferences import use_clean_artwork
+    from music_links_bot.core.release_preferences import (
+        current_presentation,
+        use_clean_artwork,
+    )
+    from music_links_bot.publishing.release_menu import add_release_panel
 
+    prefs = current_presentation.get()
+    rich_html = None
+    rich_media: list[dict[str, object]] | None = None
+    if (
+        prefs.inline_style == "modern"
+        and not force_classic
+        and track.thumbnail_url
+        and rich_messages_enabled()
+    ):
+        from music_links_bot.artwork.branding import (
+            brand_label,
+            brand_logo_url,
+            branded_cover_key,
+        )
+        from music_links_bot.artwork.telegram_media_cache import get_cached_file_id
+        from music_links_bot.cards.formatter import build_auto_hashtags
+        from music_links_bot.publishing.rich_rendering import (
+            build_rich_inline_card_html,
+        )
+
+        key = branded_cover_key(
+            track.thumbnail_url, label=brand_label(), logo_url=brand_logo_url()
+        )
+        if cached := await get_cached_file_id(context, key):
+            rich_html = build_rich_inline_card_html(
+                track,
+                hashtags=build_auto_hashtags(track),
+                reply_markup=None,
+                media_id="cover",
+            )
+            rich_media = [{"id": "cover", "media": {"type": "photo", "media": cached}}]
+    if prefs.listen_mode == "menu":
+        keyboard = await add_release_panel(keyboard, context, track, personal=True)
     return _inline_article(
         source_url,
         title=f"{track.artist} — {track.title}",
@@ -822,7 +867,9 @@ async def _build_inline_result(
             lang=lang,
             history=history,
         ),
-        text=format_track_message(track, include_hashtags=True),
+        text=format_track_message(
+            track, modern=prefs.inline_style == "modern", include_hashtags=True
+        ),
         keyboard=keyboard,
         preview_url=branded_preview
         or (
@@ -832,9 +879,9 @@ async def _build_inline_result(
         ),
         thumbnail_url=track.thumbnail_url,
         channel_safe=channel_safe,
-        # A single release always stays an article with the signed cover as
-        # its link preview; the optional branded photo is for collections.
-        force_classic=True,
+        rich_html=rich_html,
+        rich_media=rich_media,
+        force_classic=not rich_html,
     )
 
 
@@ -1043,7 +1090,6 @@ def _inline_article(
         and bool(rich_media)
         and rich_messages_enabled()
         and feature_enabled("INLINE_RICH_MEDIA_ENABLED", default=True)
-        and not channel_safe
         and not force_classic
     )
     from music_links_bot.artwork.collection_collage import is_generated_artwork_url
@@ -1108,7 +1154,7 @@ def _inline_article(
         description=description,
         thumbnail_url=thumbnail_url,
         input_message_content=input_message_content,
-        reply_markup=None if use_rich else keyboard,
+        reply_markup=keyboard,
     )
 
 

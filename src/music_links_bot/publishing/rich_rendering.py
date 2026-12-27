@@ -396,6 +396,7 @@ def build_music_publication_html(
     publication: MusicPublication,
     *,
     reply_markup: InlineKeyboardMarkup | object | None = None,
+    tracklist: str = "",
 ) -> str:
     """Render a calm magazine-style card with one clear action area."""
     pieces = [f"<h1>{html.escape(publication.title)}</h1>"]
@@ -410,6 +411,8 @@ def build_music_publication_html(
         body = sanitize_rich_fragment(publication.body_html)
         if body:
             pieces.append(f"<p>{body}</p>")
+    if tracklist:
+        pieces.append(tracklist)
     buttons = rich_button_rows_html(reply_markup)
     if buttons:
         pieces.append("<hr/>")
@@ -417,6 +420,18 @@ def build_music_publication_html(
     if publication.hashtags:
         pieces.append(f"<footer>{html.escape(publication.hashtags)}</footer>")
     return _bounded_rich_html(pieces)
+
+
+def _tracklist(track: TrackMatch) -> str:
+    if not track.track_titles:
+        return ""
+    from music_links_bot.core.i18n import resolve_lang
+
+    label = "Tracklist" if resolve_lang(None) == "en" else "Трек-лист"
+    body = _lines(
+        "\n".join(f"{i:02} · {name}" for i, name in enumerate(track.track_titles, 1))
+    )
+    return f"<details><summary>{label}</summary><p>{body}</p></details>"
 
 
 def build_rich_card_html(
@@ -431,7 +446,15 @@ def build_rich_card_html(
         lead_html=str(draft.get("prefix") or "") if draft.get("quote") else "",
         hashtags=hashtags or "",
     )
-    return build_music_publication_html(publication, reply_markup=reply_markup)
+    if (
+        draft.get("post_style") == "modern"
+        and track.thumbnail_url
+        and not publication.media
+    ):
+        return ""
+    return build_music_publication_html(
+        publication, reply_markup=reply_markup, tracklist=_tracklist(track)
+    )
 
 
 def build_rich_inline_card_html(
@@ -459,6 +482,8 @@ def build_rich_inline_card_html(
                 f"<figcaption>{html.escape(title)}</figcaption>"
                 "</figure>"
             )
+    if listing := _tracklist(track):
+        pieces.append(listing)
     buttons = rich_button_rows_html(reply_markup)
     if buttons:
         pieces.append(buttons)

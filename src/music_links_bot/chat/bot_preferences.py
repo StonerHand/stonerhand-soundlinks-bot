@@ -104,11 +104,21 @@ def apply_preferences(draft: dict, session: UserSession) -> None:
         # The signed release cover is the house style; the old "platform
         # preview" choice never changed what was published, so it is gone.
         draft["as_photo"] = bool(draft.get("item", {}).get("thumbnail_url"))
+        draft["post_style"] = session.post_style
+        draft["listen_mode"] = session.listen_mode
     track = TrackMatch(**draft["item"])
     saved = session.release_tags.get(release_preference_key(track))
     if saved is not None:
         draft["custom_tags"] = list(saved)
         draft["hashtags"] = bool(saved)
+
+
+DESIGNS = {
+    "post_style": ["classic", "modern"],
+    "inline_style": ["classic", "modern"],
+    "listen_mode": ["link", "menu"],
+    "collection_style": ["classic", "compact", "magazine", "gallery"],
+}
 
 
 def preferences_view(
@@ -127,6 +137,10 @@ def preferences_view(
         )
 
     choices = {
+        **{
+            key: (key, [(v, "design_" + v) for v in values])
+            for key, values in DESIGNS.items()
+        },
         "layout": (
             "collection_layout",
             [
@@ -255,6 +269,10 @@ def preferences_view(
         ],
     ]
     if is_admin:
+        for key in DESIGNS:
+            label = get_text(lang, f"pref_{key}_title")
+            value = get_text(lang, "design_" + getattr(session, key))
+            rows.append([cb(f"{label} · {value}", key)])
         from music_links_bot.artwork.cover_style import brand_label
 
         rows.append(
@@ -321,6 +339,11 @@ async def dispatch_preferences(query, context, action) -> None:
     admin_chat_id = context.application.bot_data.get("admin_chat_id")
     is_admin = admin_chat_id is not None and admin_chat_id == query.from_user.id
     section = action.action
+    if section in DESIGNS:
+        if not is_admin:
+            await query.answer()
+            return
+        choices[section] = (section, set(DESIGNS[section]))
     if section in {"defaults", "artwork"}:
         # Old keyboards: these screens merged into the main settings screen.
         section = "open"
