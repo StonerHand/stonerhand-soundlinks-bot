@@ -634,6 +634,7 @@ async def _send_youtube_result(
     lang: str,
     allow_share: bool = True,
     requested_count: int | None = None,
+    kv=None,
 ) -> None:
     await _send_youtube_result_impl(
         bot,
@@ -646,6 +647,7 @@ async def _send_youtube_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
     )
 
 

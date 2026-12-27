@@ -183,8 +183,11 @@ class HubChoice:
         )
         if not current:
             return
+        await compare(current)
+        if scores.get(current) and scores[current][0] == len(PRIORITY):
+            return
         await asyncio.gather(
-            *(compare(u) for u in list(filter(None, urls))[:3]), apple()
+            *(compare(u) for u in list(filter(None, urls))[:3] if u != current), apple()
         )
         if scores.get(current) == (0, 0) and not any(
             s and s[1] for s in scores.values()

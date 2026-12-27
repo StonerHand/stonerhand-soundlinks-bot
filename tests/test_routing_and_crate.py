@@ -202,7 +202,8 @@ class CrateActionTests(unittest.IsolatedAsyncioTestCase):
         self.items = await load_crate(self.bot_data, 7)
         self.edits: list[tuple[str, object]] = []
 
-        async def safe_edit(query, text, keyboard):
+        async def safe_edit(query, text, keyboard, *, preview_url=None):
+            self.preview_url = preview_url
             self.edits.append((text, keyboard))
 
         patcher = patch(
@@ -335,6 +336,7 @@ class CrateActionTests(unittest.IsolatedAsyncioTestCase):
         await save_crate(self.bot_data, 7, ready)
 
         await self._act("preview")
+        self.assertTrue(self.preview_url)
 
         text, keyboard = self.edits[-1]
         self.assertIn("Green Machine", text)

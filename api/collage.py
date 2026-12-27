@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import io
 import os
 import re
@@ -46,6 +47,18 @@ _HTTP_CLIENT = httpx.Client(
 )
 
 
+async def _stored_payload(signature: str) -> str | None:
+    from music_links_bot.state.kvstore import KVStore
+
+    kv = KVStore.from_env()
+    if kv is None:
+        return None
+    try:
+        return await kv.get("collage:v1:" + signature)
+    finally:
+        await kv.aclose()
+
+
 class handler(BaseHTTPRequestHandler):
     """GET /api/collage — signed, cached artwork for classic Telegram cards."""
 
@@ -58,8 +71,17 @@ class handler(BaseHTTPRequestHandler):
         signature = query.get("s", [""])[0]
         label_override = query.get("l", [""])[0][:MAX_BRAND_LABEL_LENGTH] or None
         mode = query.get("m", [""])[0][: MAX_COLLAGE_ITEMS + 1] or None
+        payload = query.get("p", [""])[0]
+        if payload == "ref":
+            if not re.fullmatch("[0-9a-f]{32}", signature):
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
+            payload = asyncio.run(_stored_payload(signature)) or ""
+            if not payload:
+                self.send_error(HTTPStatus.SERVICE_UNAVAILABLE)
+                return
         urls = decode_collage_payload(
-            query.get("p", [""])[0],
+            payload,
             signature,
             signing_secret=os.getenv("BOT_TOKEN", "").strip(),
             allow_single=True,

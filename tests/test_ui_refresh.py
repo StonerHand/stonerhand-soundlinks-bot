@@ -262,6 +262,12 @@ class EditorJourneyTests(unittest.IsolatedAsyncioTestCase):
             await _handle_editor_action(query, context, parsed.action, parsed.payload)
             await _handle_editor_action(query, context, parsed.action, parsed.payload)
         self.assertEqual(len(await load_jobs(context)), 1)
+        self.assertEqual(
+            query.edit_message_text.await_args.kwargs["reply_markup"]
+            .inline_keyboard[0][0]
+            .text,
+            "🕒 Открыть очередь",
+        )
         self.assertEqual((await load_jobs(context))[0]["publish_at"], timestamp)
         self.assertEqual((await load_draft(context, "card"))["scheduled_at"], timestamp)
         with patch("music_links_bot.chat.bot.time.time", return_value=timestamp + 1):

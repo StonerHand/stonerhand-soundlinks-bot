@@ -8,6 +8,7 @@ from telegram import InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
 
+from music_links_bot.artwork.collection_collage import prepare_preview
 from music_links_bot.cards.sharing import add_share_button, build_crate_share_query
 from music_links_bot.chat.bot_menu import runtime_for, safe_edit, update_lang
 from music_links_bot.chat.crate_view import render_crate
@@ -375,12 +376,17 @@ async def _publish_crate(
         title=title or get_text(lang, "crate_preview_title"),
         include_channel_button=False,
     )
+    preview = await prepare_preview(
+        plan.preview_url,
+        context.application.bot_data.get("kv_store"),
+        fallback=tracks[0].thumbnail_url,
+    )
     keyboard = make_channel_safe_keyboard(plan.keyboard)
     require_valid_publication(
         RenderedPublication(
             text=plan.text,
             keyboard=keyboard,
-            preview_url=plan.preview_url,
+            preview_url=preview,
             source_urls=plan.source_urls,
             found_count=len(tracks),
             requested_count=len(tracks),
@@ -394,7 +400,7 @@ async def _publish_crate(
             parse_mode=ParseMode.HTML,
             reply_markup=keyboard,
             link_preview_options=_build_link_preview_options(
-                plan.preview_url, prefer_large_media=True
+                preview, prefer_large_media=True
             ),
         )
     except TelegramError:
@@ -506,11 +512,12 @@ async def _show_preview(query, context, *, user_id: int, lang: str, title: str) 
         ]
     )
     await query.answer()
-    await safe_edit(
-        query,
-        plan.text,
-        keyboard,
+    preview = await prepare_preview(
+        plan.preview_url,
+        context.application.bot_data.get("kv_store"),
+        fallback=tracks[0].thumbnail_url,
     )
+    await safe_edit(query, plan.text, keyboard, preview_url=preview)
 
 
 async def _remove_item(

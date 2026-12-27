@@ -440,30 +440,40 @@ class PublicationService:
         from music_links_bot.artwork.telegram_media_cache import get_cached_file_id
 
         cache_url = track.thumbnail_url if cacheable else None
-        if cache_url and photo_branding_enabled():
+        branded_enabled = bool(cache_url and photo_branding_enabled())
+        if branded_enabled:
             label, logo_url = brand_label(f"@{self.channel_username}"), brand_logo_url()
             cache_url = branded_cover_key(cache_url, label=label, logo_url=logo_url)
-            cached = await get_cached_file_id(self.context, cache_url)
-            if cached:
-                photo = cached
-            else:
-                branded = await build_branded_cover(
-                    track.thumbnail_url, label=label, logo_url=logo_url
+
+        async def send(value):
+            return await self.context.bot.send_photo(
+                chat_id=target,
+                photo=value,
+                caption=fit_telegram_html(text, PHOTO_CAPTION_LIMIT),
+                parse_mode=ParseMode.HTML,
+                reply_markup=keyboard,
+            )
+
+        if cache_url and (cached := await get_cached_file_id(self.context, cache_url)):
+            try:
+                return await send(cached)
+            except BadRequest as exc:
+                if "wrong file identifier" not in str(exc).casefold():
+                    raise
+                from music_links_bot.artwork.telegram_media_cache import (
+                    forget_photo_file_id,
                 )
-                if branded is not None:
-                    photo = branded
-                else:
-                    # Never store a plain fallback under a branded cache key.
-                    cache_url = None
-        elif cache_url:
-            photo = await get_cached_file_id(self.context, cache_url) or photo
-        sent = await self.context.bot.send_photo(
-            chat_id=target,
-            photo=photo,
-            caption=fit_telegram_html(text, PHOTO_CAPTION_LIMIT),
-            parse_mode=ParseMode.HTML,
-            reply_markup=keyboard,
-        )
+
+                await forget_photo_file_id(self.context, cache_url, cached)
+        if branded_enabled:
+            branded = await build_branded_cover(
+                track.thumbnail_url, label=label, logo_url=logo_url
+            )
+            if branded is not None:
+                photo = branded
+            else:
+                cache_url = None
+        sent = await send(photo)
         if cache_url:
             from music_links_bot.artwork.telegram_media_cache import (
                 remember_photo_file_id,
