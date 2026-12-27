@@ -481,3 +481,45 @@ class OwnerDesignTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(StateConflictError):
             await runtime.save_session(other)
         assert kv.values[runtime.session_key(7)]["session"]["future_field"] == "keep"
+
+    async def test_reset_requires_confirmation_and_preserves_content(self):
+        from music_links_bot.chat.bot_preferences import DESIGN_KEY
+        from music_links_bot.core.release_preferences import presentation_context
+
+        kv = MemoryKV()
+        kv.values[DESIGN_KEY] = {"post_style": "vinyl"}
+        runtime = BotRuntime(kv)
+        context = context_for(runtime=runtime)
+        with language_context(None), presentation_context():
+            for uid in (8, 7):
+                session = await runtime.get_session(uid)
+                session.post_style = "editorial"
+                session.design_overrides = {"post_style": True}
+                session.saved_draft_ids = ["draft"]
+                session.quick_publish = True
+                await runtime.save_session(session)
+                for value in ("", "shared"):
+                    query = query_for(uid)
+                    await dispatch_preferences(
+                        query, context, CallbackAction("prefs", "reset", value)
+                    )
+                    if not value:
+                        markup = query.edit_message_text.call_args.kwargs[
+                            "reply_markup"
+                        ]
+                        assert ("|shared" in markup.to_json()) == (uid == 7)
+                        assert (
+                            await runtime.get_session(uid)
+                        ).post_style == "editorial"
+                if uid == 8:
+                    assert (await runtime.get_session(uid)).post_style == "editorial"
+                    await dispatch_preferences(
+                        query_for(uid),
+                        context,
+                        CallbackAction("prefs", "reset", "personal"),
+                    )
+                saved = await BotRuntime(kv).get_session(uid)
+                assert saved.post_style == ("classic" if uid == 7 else "vinyl")
+                assert not saved.quick_publish and not saved.design_overrides
+                assert saved.saved_draft_ids == ["draft"]
+                assert kv.values[DESIGN_KEY]["post_style"] == saved.post_style

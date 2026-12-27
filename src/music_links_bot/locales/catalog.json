@@ -1846,5 +1846,29 @@
   "design_admin": {
     "ru": "👑 Владелец · четыре настройки оформления задают общий вид бота.",
     "en": "👑 Owner · the four design settings set bot defaults."
+  },
+  "pref_reset": {
+    "ru": "↺ Настройки по умолчанию",
+    "en": "↺ Restore defaults"
+  },
+  "reset_personal": {
+    "ru": "Сбросить мои настройки",
+    "en": "Reset my settings"
+  },
+  "reset_shared": {
+    "ru": "Сбросить мои настройки и общий дизайн",
+    "en": "Reset my settings and bot design"
+  },
+  "reset_prompt": {
+    "ru": "Вернуть язык Telegram, общий дизайн и стандартные настройки тегов и подборок? Быстрая публикация отключится. Черновики, подборки, очередь и подпись сохранятся.",
+    "en": "Restore Telegram language, shared design and default tag and collection settings? Quick publishing will turn off. Drafts, collections, queue and signature will stay intact."
+  },
+  "reset_owner_prompt": {
+    "ru": "Сброс общего дизайна вернёт классику и прямую ссылку для пользователей без личного выбора.",
+    "en": "Resetting the bot design restores Classic and direct links for users without personal overrides."
+  },
+  "reset_done": {
+    "ru": "✓ Настройки сброшены",
+    "en": "✓ Defaults restored"
   }
 }

@@ -168,6 +168,16 @@ def preferences_view(
             label, callback_data=encode_callback("prefs", action, value), **kwargs
         )
 
+    if section == "reset":
+        rows = [[cb(get_text(lang, "reset_personal"), "reset", "personal")]]
+        if is_admin:
+            rows.append([cb(get_text(lang, "reset_shared"), "reset", "shared")])
+        rows.append([cb(get_text(lang, "cancel"), "open")])
+        prompt = get_text(lang, "reset_prompt")
+        if is_admin:
+            prompt += "\n\n" + get_text(lang, "reset_owner_prompt")
+        return prompt, InlineKeyboardMarkup(rows)
+
     choices = {
         **{
             key: (key, [(v, "design_" + v) for v in values])
@@ -332,6 +342,7 @@ def preferences_view(
                 )
             ]
         )
+    rows.append([cb(get_text(lang, "pref_reset"), "reset")])
     rows.append(
         [
             button(
@@ -394,6 +405,43 @@ async def dispatch_preferences(query, context, action) -> None:
         changed = True
         section = "open"
     payload = action.payload or ""
+    reset = section == "reset" and (
+        payload == "personal" or (payload == "shared" and is_admin)
+    )
+    if reset:
+        from music_links_bot.state.durable_state import read_json, write_json
+
+        data = context.application.bot_data
+        fresh = UserSession(user_id=session.user_id)
+        if payload == "shared":
+            defaults = {key: getattr(fresh, key) for key in DESIGNS}
+            if runtime.kv is not None:
+                await write_json(
+                    runtime.kv, DESIGN_KEY, defaults, ttl_seconds=10 * 365 * 86400
+                )
+            else:
+                data["design_defaults"] = defaults
+        else:
+            defaults = (
+                await read_json(runtime.kv, DESIGN_KEY)
+                if runtime.kv is not None
+                else data.get("design_defaults")
+            )
+        for key in (
+            *DESIGNS,
+            "design_overrides",
+            "preferred_lang",
+            "default_preset",
+            "default_hashtags",
+            "collection_layout",
+            "collection_grouping",
+            "default_artwork",
+            "quick_publish",
+        ):
+            setattr(session, key, getattr(fresh, key))
+        apply_shared_design(session, defaults)
+        await runtime.save_session(session)
+        section = "open"
     origin = "crate" if payload == "crate" or payload.startswith("crate:") else ""
     if origin:
         payload = payload.partition(":")[2]
@@ -431,7 +479,11 @@ async def dispatch_preferences(query, context, action) -> None:
     text, keyboard = preferences_view(
         session, lang=lang, section=section, origin=origin, is_admin=is_admin
     )
-    await query.answer(get_text(lang, "settings_saved") if changed else None)
+    await query.answer(
+        get_text(lang, "reset_done" if reset else "settings_saved")
+        if changed or reset
+        else None
+    )
     # Import locally to keep menu rendering and settings independent at import.
     from music_links_bot.chat.bot_menu import safe_edit
 

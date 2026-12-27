@@ -31,6 +31,7 @@ class ActionSpec:
 ACTION_SPECS = tuple(
     ActionSpec(scope, code, name, kind)
     for scope, code, name, kind in (
+        ("prefs", "reset", "reset_preferences", ActionKind.SETTING),
         ("prefs", "post_style", "post_style", ActionKind.SETTING),
         ("prefs", "inline_style", "inline_style", ActionKind.SETTING),
         ("prefs", "listen_mode", "listen_mode", ActionKind.SETTING),
