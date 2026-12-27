@@ -217,6 +217,12 @@ class PublicationService:
         require_valid_publication(publication_contract_from_view(view, track))
         text = view.text
         keyboard = view.keyboard
+        if draft.get("listen_mode") == "menu" and draft.get("platforms") is None:
+            from music_links_bot.publishing.release_menu import add_release_panel
+
+            keyboard = await add_release_panel(
+                keyboard, self.context, track, personal=True
+            )
 
         if view.source_audio_file_id:
             return await self._send_audio(
@@ -357,7 +363,7 @@ class PublicationService:
         if (
             not rich_messages_enabled()
             or delivery_mode == "classic"
-            or as_photo
+            or (as_photo and draft.get("post_style") != "modern")
             or track.kind == "video"
         ):
             return False, None
@@ -374,7 +380,7 @@ class PublicationService:
                 draft,
                 track,
                 hashtags=hashtags,
-                reply_markup=keyboard,
+                reply_markup=None,
             )
         )
         if not rich_html:
@@ -384,6 +390,7 @@ class PublicationService:
                 self.context.bot,
                 chat_id=target,
                 rich_html=rich_html,
+                reply_markup=None if longread else keyboard,
             )
             if record_metrics:
                 self._record_rich(ok=True)

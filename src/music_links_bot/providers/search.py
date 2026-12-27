@@ -50,6 +50,7 @@ class SearchCandidate:
     artist_url: str | None = None
     duration_ms: int | None = None
     track_count: int | None = None
+    track_titles: list[str] | None = None
 
 
 async def find_release_candidates(client: object, query: str) -> list[SearchCandidate]:
@@ -170,6 +171,7 @@ class SearchClient:
             album_url=candidate.album_url,
             artist_url=candidate.artist_url,
             duration_ms=candidate.duration_ms,
+            track_titles=candidate.track_titles or [],
             track_count=candidate.track_count if kind == "album" else None,
         )
 
@@ -407,7 +409,7 @@ class SearchClient:
             return None
         candidate = candidates[0] if candidates else None
         if candidate is not None and candidate.kind == "album" and include_tracks:
-            candidate.duration_ms = _complete_album_duration(
+            candidate.duration_ms, candidate.track_titles = _album_metadata(
                 payload, item_id, candidate.track_count
             )
         self._remember_candidates(candidates)
@@ -551,11 +553,13 @@ def _extract_release_candidates(payload: object) -> list[SearchCandidate]:
     return candidates
 
 
-def _complete_album_duration(
+def _album_metadata(
     payload: object, item_id: str, expected: int | None
-) -> int | None:
+) -> tuple[int | None, list[str]]:
+    from music_links_bot.core.models import album_titles
+
     if not isinstance(payload, dict) or not expected:
-        return None
+        return None, []
     tracks = [
         r
         for r in payload.get("results", [])
@@ -565,6 +569,8 @@ def _complete_album_duration(
     ]
     durations = [duration_ms(r.get("trackTimeMillis")) for r in tracks]
     identities = {str(r["trackId"]) for r in tracks if r.get("trackId")}
-    if len(tracks) == expected and len(identities) == expected and all(durations):
-        return duration_ms(sum(durations))
-    return None
+    if len(tracks) == expected and len(identities) == expected:
+        return duration_ms(sum(durations)) if all(durations) else None, album_titles(
+            [t.get("trackName") for t in tracks], expected
+        )
+    return None, []

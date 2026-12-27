@@ -18,6 +18,10 @@ MAX_RELEASE_PREFERENCES = 60
 
 @dataclass(frozen=True, slots=True)
 class PresentationPreferences:
+    post_style: str = "classic"
+    inline_style: str = "classic"
+    listen_mode: str = "link"
+    collection_style: str = "classic"
     layout: str = "auto"
     grouping: str = "none"
     artwork: str = "clean"
@@ -72,6 +76,10 @@ def normalize_annotations(value: object) -> dict[str, dict[str, str]]:
 
 def preferences_from_session(session) -> PresentationPreferences:
     return PresentationPreferences(
+        post_style=getattr(session, "post_style", "classic"),
+        inline_style=getattr(session, "inline_style", "classic"),
+        listen_mode=getattr(session, "listen_mode", "link"),
+        collection_style=getattr(session, "collection_style", "classic"),
         layout=getattr(session, "collection_layout", "column"),
         grouping=getattr(session, "collection_grouping", "none"),
         artwork=getattr(session, "default_artwork", "clean"),

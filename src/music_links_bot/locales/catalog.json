@@ -1786,5 +1786,49 @@
   "btn_watch_title": {
     "ru": "🎬 Смотреть на {service}",
     "en": "🎬 Watch on {service}"
+  },
+  "design_classic": {
+    "ru": "Классика",
+    "en": "Classic"
+  },
+  "design_modern": {
+    "ru": "Современный",
+    "en": "Modern"
+  },
+  "design_link": {
+    "ru": "Открывать ссылку",
+    "en": "Open link"
+  },
+  "design_menu": {
+    "ru": "Личное меню сервисов",
+    "en": "Private service menu"
+  },
+  "design_compact": {
+    "ru": "Свёрнутый список",
+    "en": "Collapsed list"
+  },
+  "design_magazine": {
+    "ru": "Журнал",
+    "en": "Magazine"
+  },
+  "design_gallery": {
+    "ru": "Галерея",
+    "en": "Gallery"
+  },
+  "pref_post_style_title": {
+    "ru": "Посты",
+    "en": "Posts"
+  },
+  "pref_inline_style_title": {
+    "ru": "Через @бота",
+    "en": "Inline"
+  },
+  "pref_listen_mode_title": {
+    "ru": "Кнопка «Слушать»",
+    "en": "Listen button"
+  },
+  "pref_collection_style_title": {
+    "ru": "Вид подборки",
+    "en": "Collection style"
   }
 }

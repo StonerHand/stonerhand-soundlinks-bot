@@ -411,6 +411,13 @@ async def _fill_release_metadata(client, search_client, tracks):
         track.duration_ms = track.duration_ms or duration_ms(details.duration_ms)
         if track.kind == "album":
             track.track_count = track.track_count or details.track_count
+            if (
+                not track.track_titles
+                and track.track_count == details.track_count
+                and track.title.casefold() == details.title.casefold()
+                and track.artist.casefold() == details.artist.casefold()
+            ):
+                track.track_titles = details.track_titles or []
 
     await asyncio.gather(*(fill(track) for track in tracks))
 

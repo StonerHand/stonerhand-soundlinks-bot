@@ -166,6 +166,10 @@ class UserSession:
     preferred_lang: str = ""
     default_preset: str = ""
     default_hashtags: str = ""
+    post_style: str = "classic"
+    inline_style: str = "classic"
+    listen_mode: str = "link"
+    collection_style: str = "classic"
     collection_layout: str = "auto"
     collection_grouping: str = "none"
     default_artwork: str = "clean"
@@ -212,6 +216,17 @@ class UserSession:
                 default_hashtags=_choice(
                     payload.get("default_hashtags"), {"auto", "off"}
                 ),
+                post_style=_choice(payload.get("post_style"), {"classic", "modern"})
+                or "classic",
+                inline_style=_choice(payload.get("inline_style"), {"classic", "modern"})
+                or "classic",
+                listen_mode=_choice(payload.get("listen_mode"), {"link", "menu"})
+                or "link",
+                collection_style=_choice(
+                    payload.get("collection_style"),
+                    {"magazine", "compact", "gallery", "classic"},
+                )
+                or "classic",
                 collection_layout=_choice(
                     payload.get("collection_layout"),
                     {"auto", "column", "compact", "numbers"},

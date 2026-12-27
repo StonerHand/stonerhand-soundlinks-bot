@@ -739,15 +739,22 @@ async def _send_track_matches(
                 label=get_text(lang, "share_post"),
             )
         from music_links_bot.chat.release_panel import add_release_panel
-        from music_links_bot.core.release_preferences import use_clean_artwork
+        from music_links_bot.core.release_preferences import (
+            current_presentation,
+            use_clean_artwork,
+        )
 
-        keyboard = await add_release_panel(keyboard, context, track, lang=lang)
+        prefs = current_presentation.get()
+        keyboard = await add_release_panel(
+            keyboard, context, track, personal=prefs.listen_mode == "menu", lang=lang
+        )
         await _send_track_result(
             context.bot,
             message,
             user_prefix
             + format_track_message(
                 track,
+                modern=prefs.post_style == "modern",
                 include_hashtags=include_hashtags,
             ),
             preview_url=branded_artwork_preview_url(track.thumbnail_url)

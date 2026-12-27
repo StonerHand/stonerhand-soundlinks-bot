@@ -63,7 +63,7 @@ def format_track_heading(track: TrackMatch) -> str:
     return f"<b>{artist or title}</b>"
 
 
-def format_release_heading(track: TrackMatch) -> str:
+def format_release_heading(track: TrackMatch, *, modern: bool = False) -> str:
     """ "Artist — Title" in bold, a blank line, then the release details."""
     artist, title = _display_text(track.artist), _display_text(track.title)
     various_artists = track.artist.strip().casefold() in {
@@ -76,6 +76,11 @@ def format_release_heading(track: TrackMatch) -> str:
         )
     else:
         heading = f"<b>{title}</b>"
+    if modern:
+        heading = f"<b>{title}</b>"
+        if artist and not various_artists:
+            heading += "\n" + _metadata_link(artist, track.artist_url, "artist")
+        heading = f"<blockquote>{heading}</blockquote>"
     lines = []
     details = release_details(track)
     if details:
@@ -117,14 +122,30 @@ def _metadata_link(label: str, url: str | None, kind: str) -> str:
 def format_track_message(
     track: TrackMatch,
     *,
+    modern: bool = False,
     include_hashtags: bool = True,
     hashtags: str | None = None,
 ) -> str:
-    return _with_hashtags(
-        [format_release_heading(track)],
+    heading = format_release_heading(track, modern=modern)
+    text = _with_hashtags(
+        [heading],
         hashtags if hashtags is not None else build_auto_hashtags(track),
         include_hashtags=include_hashtags,
     )
+
+    if track.track_titles:
+        from music_links_bot.cards.publication_budget import visible_length
+
+        listing = "\n".join(
+            f"{i:02} · {escape(name)}" for i, name in enumerate(track.track_titles, 1)
+        )
+        if visible_length(text) + telegram_text_length(unescape(listing)) + 2 <= 1024:
+            return text.replace(
+                heading,
+                heading + "\n\n<blockquote expandable>" + listing + "</blockquote>",
+                1,
+            )
+    return text
 
 
 def format_video_message(
@@ -616,7 +637,22 @@ def format_collection_message(
             MAX_COLLECTION_TEXT_LENGTH,
         )
         number = _list_number(index)
-        if shared_artist or group:
+        if presentation.collection_style == "gallery":
+            lines.append(
+                f"{release_emoji(track)} {number} · {title_text}"
+                if shared_artist or group
+                else f"{release_emoji(track)} {number} · {title_text} — <i>{_display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)}</i>"
+            )
+        elif presentation.collection_style == "magazine":
+            if index > 1:
+                lines.append("")
+            byline = (
+                ""
+                if shared_artist or group
+                else f"\n{_display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)}"
+            )
+            lines.append(f"{number} · <b>{title_text}</b>{byline}")
+        elif shared_artist or group:
             lines.append(f"{number} · {title_text}")
         else:
             artist = _display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)
@@ -629,13 +665,21 @@ def format_collection_message(
         if note:
             lines.append(f"   <i>↳ {escape(note)}</i>")
 
-    return _fit_collection_message(
+    text = _fit_collection_message(
         _with_hashtags(
             lines,
             hashtags if hashtags is not None else build_collection_hashtags(tracks),
             include_hashtags=include_hashtags,
         )
     )
+    if presentation.collection_style == "compact" and len(tracks) > 0:
+        header, sep, body = text.partition("\n\n")
+        if sep:
+            items, footer, tags = body.rpartition("\n\n#")
+            if not footer:
+                items, tags = body, ""
+            return f"{header}{sep}<blockquote expandable>{items}</blockquote>{footer}{tags}"
+    return text
 
 
 def _artist_runs(tracks: list[TrackMatch]) -> list[str]:
