@@ -52,7 +52,7 @@ def branded_cover_key(
 ) -> str:
     import json
 
-    payload = json.dumps(["cover-v4", artwork_url, label, logo_url], ensure_ascii=False)
+    payload = json.dumps(["cover-v5", artwork_url, label, logo_url], ensure_ascii=False)
     return "branded:" + hashlib.sha256(payload.encode()).hexdigest()
 
 

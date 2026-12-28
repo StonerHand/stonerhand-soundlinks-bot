@@ -23,6 +23,19 @@ def _png_bytes(color=(80, 60, 90), size=(300, 300)) -> bytes:
 
 
 class BrandingTests(unittest.TestCase):
+    def test_signature_scales_with_image_height(self):
+        from PIL import Image
+
+        from music_links_bot.artwork import cover_style
+
+        for height, size in [(1200, 45), (800, 30)]:
+            with (
+                Image.new("RGB", (1200, height)) as image,
+                patch.object(cover_style, "_font", wraps=cover_style._font) as font,
+            ):
+                cover_style.apply_cover_signature(image, label="@stonerhand").close()
+                font.assert_called_once_with(size)
+
     def test_toggle_and_label_from_env(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
             self.assertTrue(photo_branding_enabled())
