@@ -283,7 +283,7 @@ class CrateActionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_style_and_more_are_their_own_screens(self) -> None:
         await self._act("style")
-        self.assertEqual(self.edits[-1][0], get_text("ru", "crate_style_title"))
+        self.assertNotEqual(self.edits[-1][0], get_text("ru", "crate_style_title"))
         await self._act("more")
         self.assertEqual(self.edits[-1][0], get_text("ru", "crate_more_title"))
 

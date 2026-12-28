@@ -10,9 +10,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 from PIL import Image
-from telegram.error import BadRequest, NetworkError
+from telegram.error import NetworkError
 
-from api.queue_worker import is_authorized
 from api.set_webhook import _is_authorized
 from api.telegram import _is_telegram_request_authorized
 from music_links_bot.artwork.branding import (
@@ -29,9 +28,8 @@ from music_links_bot.editor.bot_editor import (
     _run_locked_editor_action,
 )
 from music_links_bot.editor.bot_pending import consume_pending_input
-from music_links_bot.publishing.bot_queue import dispatch_queue_action, render_queue
 from music_links_bot.publishing.chat_access import check_publish_access
-from music_links_bot.state.bot_runtime import BotRuntime, CallbackAction
+from music_links_bot.state.bot_runtime import BotRuntime
 from music_links_bot.tg.webhook_secret import secrets_match
 
 
@@ -75,10 +73,8 @@ class CredentialSafetyTests(unittest.TestCase):
                 with self.subTest(value=value):
                     self.assertFalse(secrets_match(value, "secret"))
                     self.assertFalse(_is_telegram_request_authorized(value))
-                    self.assertFalse(is_authorized(value))
             self.assertFalse(_is_authorized("/api/set_webhook?secret=%E2%98%83", None))
             self.assertTrue(_is_authorized("/api/set_webhook?secret=secret", None))
-            self.assertTrue(is_authorized("Bearer secret"))
             self.assertTrue(_is_telegram_request_authorized("secret"))
 
     def test_missing_setup_secret_never_authenticates_empty_query(self):
@@ -339,102 +335,3 @@ class EditorSafetyTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await check_publish_access(context, "@channel")).allowed)
         self.assertTrue((await check_publish_access(context, "@channel")).allowed)
         self.assertEqual(context.bot.get_chat_member.await_count, 2)
-
-
-class QueueInteractionTests(unittest.IsolatedAsyncioTestCase):
-    def context(self, status="uncertain"):
-        return _context(
-            admin_chat_id=7,
-            publish_queue=[
-                {
-                    "id": "job1",
-                    "status": status,
-                    "publish_at": 1800000000,
-                    "draft": _draft(),
-                }
-            ],
-        )
-
-    async def test_retry_requires_confirmation_and_is_not_repeatable(self):
-        context = self.context()
-        query = _query()
-        await dispatch_queue_action(
-            query, context, CallbackAction("queue", "retry", "0:job1")
-        )
-        self.assertEqual(
-            context.application.bot_data["publish_queue"][0]["status"], "uncertain"
-        )
-        self.assertIn(
-            "Сначала проверь канал", query.edit_message_text.await_args.kwargs["text"]
-        )
-        await dispatch_queue_action(
-            query, context, CallbackAction("queue", "retry_confirm", "0:job1")
-        )
-        self.assertEqual(
-            context.application.bot_data["publish_queue"][0]["status"], "pending"
-        )
-        with patch("music_links_bot.publishing.bot_queue.time.time", return_value=42):
-            await dispatch_queue_action(
-                query, context, CallbackAction("queue", "retry_confirm", "0:job1")
-            )
-        self.assertNotEqual(
-            context.application.bot_data["publish_queue"][0]["publish_at"], 42
-        )
-
-    async def test_cancel_only_removes_job_after_confirmation(self):
-        context = self.context("pending")
-        query = _query()
-        await dispatch_queue_action(
-            query, context, CallbackAction("queue", "cancel", "0:job1")
-        )
-        self.assertEqual(len(context.application.bot_data["publish_queue"]), 1)
-        await dispatch_queue_action(
-            query, context, CallbackAction("queue", "cancel_confirm", "0:job1")
-        )
-        self.assertEqual(context.application.bot_data["publish_queue"], [])
-
-    async def test_non_admin_cannot_confirm_a_queue_action(self):
-        context = self.context()
-        query = _query()
-        query.from_user.id = 8
-        await dispatch_queue_action(
-            query, context, CallbackAction("queue", "retry_confirm", "0:job1")
-        )
-        self.assertEqual(
-            context.application.bot_data["publish_queue"][0]["status"], "uncertain"
-        )
-        query.edit_message_text.assert_not_awaited()
-
-    async def test_active_delivery_is_shown_without_cancel_button(self):
-        for status in ("processing", "delivering"):
-            text, keyboard = await render_queue(self.context(status), lang="ru")
-            self.assertIn("Отправляется", text)
-            self.assertFalse(
-                any(
-                    "cancel" in (button.callback_data or "")
-                    for row in keyboard.inline_keyboard
-                    for button in row
-                )
-            )
-
-    async def test_middle_queue_page_has_at_most_two_buttons_per_row(self):
-        context = self.context()
-        job = context.application.bot_data["publish_queue"][0]
-        context.application.bot_data["publish_queue"] = [
-            dict(job, id=f"job{i}") for i in range(24)
-        ]
-        for lang in ("ru", "en"):
-            _, keyboard = await render_queue(context, lang=lang, page=1)
-            self.assertTrue(all(len(row) <= 2 for row in keyboard.inline_keyboard))
-
-    async def test_refresh_of_unchanged_queue_is_not_an_error(self):
-        query = _query()
-        query.edit_message_text.side_effect = BadRequest("Message is not modified")
-        await dispatch_queue_action(
-            query, self.context(), CallbackAction("queue", "open")
-        )
-        query.edit_message_text.side_effect = BadRequest("Message cannot be edited")
-        with self.assertRaises(BadRequest):
-            await dispatch_queue_action(
-                query, self.context(), CallbackAction("queue", "open")
-            )

@@ -159,7 +159,7 @@ def validate_rendered_publication(
         if not is_direct_platform_url(source_url)
     )
 
-    issues.extend(_keyboard_issues(publication.keyboard))
+    issues.extend(_keyboard_issues(publication.keyboard, publication.source_urls))
     return ContractResult(tuple(issues))
 
 
@@ -201,6 +201,7 @@ def require_valid_publication(
 
 def _keyboard_issues(
     keyboard: InlineKeyboardMarkup | None,
+    sources: tuple[str, ...] = (),
 ) -> list[ContractIssue]:
     if keyboard is None:
         return []
@@ -246,7 +247,20 @@ def _keyboard_issues(
             if url:
                 if not _safe_http_url(url):
                     issues.append(ContractIssue("invalid_button_url", location))
-                elif _is_universal_label(label) and not is_universal_release_url(url):
+                elif (
+                    _is_universal_label(label)
+                    and not is_universal_release_url(url)
+                    and not (
+                        url in sources
+                        and is_supported_music_url(url)
+                        and label.casefold().lstrip("🎧💿🎙️📺 ")
+                        in _RELEASE_ACTION_LABELS
+                        and any(
+                            is_platform_destination_url(key, url)
+                            for key in PLATFORM_LABELS
+                        )
+                    )
+                ):
                     issues.append(ContractIssue("universal_button_mismatch", location))
                 else:
                     platform_key = _platform_key_for_label(label)

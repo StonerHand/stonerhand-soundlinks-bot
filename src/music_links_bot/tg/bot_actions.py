@@ -32,13 +32,9 @@ ACTION_SPECS = tuple(
     ActionSpec(scope, code, name, kind)
     for scope, code, name, kind in (
         ("prefs", "reset", "reset_preferences", ActionKind.SETTING),
-        ("prefs", "post_style", "post_style", ActionKind.SETTING),
-        ("prefs", "inline_style", "inline_style", ActionKind.SETTING),
-        ("prefs", "listen_mode", "listen_mode", ActionKind.SETTING),
-        ("prefs", "collection_style", "collection_style", ActionKind.SETTING),
-        ("prefs", "layout", "collection_layout", ActionKind.SETTING),
-        ("prefs", "grouping", "collection_grouping", ActionKind.SETTING),
-        ("prefs", "artwork", "artwork", ActionKind.SETTING),
+        ("prefs", "label", "brand_label", ActionKind.INPUT),
+        ("prefs", "channel", "set_channel", ActionKind.INPUT),
+        ("prefs", "tracklist", "tracklist", ActionKind.SETTING),
         ("editor", "retry_review", "review_delivery", ActionKind.NAVIGATION),
         ("editor", "retry_self", "retry_self", ActionKind.DELIVERY),
         ("editor", "retry_channel", "retry_channel", ActionKind.DELIVERY),
@@ -140,6 +136,7 @@ ACTION_SPECS = tuple(
         ("crate", "more", "crate_more", ActionKind.NAVIGATION),
         ("crate", "publish", "publish_crate", ActionKind.DELIVERY),
         ("crate", "select", "select_item", ActionKind.NAVIGATION),
+        ("crate", "comment", "collection_comment", ActionKind.INPUT),
         ("crate", "rename", "rename_crate", ActionKind.INPUT),
         ("crate", "up", "move_up", ActionKind.SETTING),
         ("crate", "down", "move_down", ActionKind.SETTING),
@@ -156,11 +153,6 @@ ACTION_SPECS = tuple(
         ("progress", "cancel", "cancel_search", ActionKind.DESTRUCTIVE),
         ("privacy", "confirm", "confirm_delete_data", ActionKind.NAVIGATION),
         ("privacy", "delete", "delete_data", ActionKind.DESTRUCTIVE),
-        ("queue", "open", "open_queue", ActionKind.NAVIGATION),
-        ("queue", "cancel", "cancel_queued_post", ActionKind.DESTRUCTIVE),
-        ("queue", "retry", "review_queued_post", ActionKind.NAVIGATION),
-        ("queue", "retry_confirm", "retry_queued_post", ActionKind.DELIVERY),
-        ("queue", "cancel_confirm", "cancel_queued_post", ActionKind.DESTRUCTIVE),
         ("playlist", "import", "import_playlist", ActionKind.DELIVERY),
     )
 )

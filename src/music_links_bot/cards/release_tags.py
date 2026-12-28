@@ -42,6 +42,8 @@ def suggested_track_tags(track: TrackMatch) -> list[str]:
 
 
 def build_auto_hashtags(track: TrackMatch) -> str:
+    if not current_presentation.get().hashtags:
+        return ""
     override = current_presentation.get().tags.get(release_preference_key(track))
     return " ".join(override if override is not None else suggested_track_tags(track))
 
@@ -67,6 +69,8 @@ def _common_genres(tracks: list[TrackMatch]) -> list[str]:
 
 
 def build_collection_hashtags(tracks: list[TrackMatch]) -> str:
+    if not current_presentation.get().hashtags:
+        return ""
     values = ["#stonerhand", "#collection"]
     types = list(dict.fromkeys(release_type(track) for track in tracks))
     values.extend("#" + kind for kind in types[:2])
@@ -89,6 +93,8 @@ def build_mixed_collection_hashtags(
     has_radios: bool = False,
     has_videos: bool = True,
 ) -> str:
+    if not current_presentation.get().hashtags:
+        return ""
     values = ["#stonerhand", "#collection"]
     values.extend("#" + release_type(track) for track in tracks)
     values.extend(

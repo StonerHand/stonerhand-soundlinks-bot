@@ -56,9 +56,9 @@
     },
     "collection_complete": {
       "buttons": [
-        "01 · A Torinói Ló",
-        "02 · The Lonesome Foghorn Blows",
-        "03 · 1758 Times of Weird Sadness"
+        "01 · Kokomo — A Torinói Ló",
+        "02 · Kokomo — The Lonesome Foghorn Blows",
+        "03 · Kokomo — 1758 Times of Weird Sadness"
       ],
       "checks": {},
       "count": [
@@ -72,11 +72,11 @@
       ],
       "issues": [],
       "lines": [
-        "🎶 Kokomo",
-        "Подборка · 3 релиза",
-        "01 · A Torinói Ló",
-        "02 · The Lonesome Foghorn Blows",
-        "03 · 1758 Times of Weird Sadness",
+        "🎶 Подборка",
+        "3 трека",
+        "01 · Kokomo — A Torinói Ló",
+        "02 · Kokomo — The Lonesome Foghorn Blows",
+        "03 · Kokomo — 1758 Times of Weird Sadness",
         "#stonerhand #collection #track #kokomo"
       ],
       "mode": "classic",
@@ -85,9 +85,9 @@
     },
     "collection_partial": {
       "buttons": [
-        "01 · A Torinói Ló",
-        "02 · The Lonesome Foghorn Blows",
-        "03 · 1758 Times of Weird Sadness"
+        "01 · Kokomo — A Torinói Ló",
+        "02 · Kokomo — The Lonesome Foghorn Blows",
+        "03 · Kokomo — 1758 Times of Weird Sadness"
       ],
       "checks": {},
       "count": [
@@ -102,10 +102,9 @@
       "issues": [],
       "lines": [
         "⚠️ Подборка · 3 из 4",
-        "Kokomo",
-        "01 · A Torinói Ló",
-        "02 · The Lonesome Foghorn Blows",
-        "03 · 1758 Times of Weird Sadness",
+        "01 · Kokomo — A Torinói Ló",
+        "02 · Kokomo — The Lonesome Foghorn Blows",
+        "03 · Kokomo — 1758 Times of Weird Sadness",
         "#stonerhand #collection #track #kokomo"
       ],
       "mode": "classic",
@@ -172,7 +171,7 @@
     },
     "soundcloud_source_only": {
       "buttons": [
-        "🟠 SoundCloud"
+        "🎧 Слушать трек"
       ],
       "checks": {
         "forbidden_buttons_absent": true
@@ -445,8 +444,7 @@
           "↗️ Поделиться",
           "✏️ Изменить",
           "📩 Себе",
-          "🎶 В подборку",
-          "🔖 В избранное"
+          "🎶 В подборку"
         ],
         "checks": {
           "callbacks_bounded": true,
@@ -462,16 +460,15 @@
         "rows": [
           1,
           2,
-          2
+          1
         ]
       },
       "editor_settings": {
         "buttons": [
-          "✏️ Текст",
-          "# Теги",
-          "🎨 Вид",
-          "🔗 Кнопки",
-          "⋯ Ещё",
+          "💬 Авторский комментарий",
+          "# Изменить хештеги",
+          "🖼 Заменить обложку",
+          "↩️ Исходный вид",
           "✓ Готово"
         ],
         "checks": {
@@ -486,8 +483,9 @@
         },
         "ok": true,
         "rows": [
-          2,
-          2,
+          1,
+          1,
+          1,
           1,
           1
         ]
@@ -580,11 +578,9 @@
       },
       "first_run": {
         "buttons": [
-          "➕ Новый пост",
-          "▶️ Попробовать на примере",
-          "📚 Мои посты",
-          "⚙️ Настройки",
-          "💡 Как это работает"
+          "🎶 Создать подборку",
+          "🕘 Последние посты",
+          "❓ Помощь"
         ],
         "checks": {
           "callbacks_bounded": true,
@@ -600,16 +596,14 @@
         "rows": [
           1,
           1,
-          2,
           1
         ]
       },
       "home_en": {
         "buttons": [
-          "📝 Continue: Sleep — Dopesmoker",
-          "🎶 Collection · 2",
-          "📚 My posts",
-          "⚙️ Settings"
+          "🎶 Create collection",
+          "🕘 Recent posts",
+          "❓ Help"
         ],
         "checks": {
           "callbacks_bounded": true,
@@ -625,15 +619,14 @@
         "rows": [
           1,
           1,
-          2
+          1
         ]
       },
       "home_ru": {
         "buttons": [
-          "📝 Продолжить: Sleep — Dopesmoker",
-          "🎶 Подборка · 2",
-          "📚 Мои посты",
-          "⚙️ Настройки"
+          "🎶 Создать подборку",
+          "🕘 Последние посты",
+          "❓ Помощь"
         ],
         "checks": {
           "callbacks_bounded": true,
@@ -649,7 +642,7 @@
         "rows": [
           1,
           1,
-          2
+          1
         ]
       }
     }

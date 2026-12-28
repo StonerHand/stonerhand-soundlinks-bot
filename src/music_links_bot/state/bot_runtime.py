@@ -330,6 +330,7 @@ def _normalize_pending_input(value: object) -> dict[str, Any]:
         "intro",
         "hashtags",
         "crate_title",
+        "crate_comment",
         "crate_note",
         "crate_section",
         "schedule",
@@ -338,6 +339,7 @@ def _normalize_pending_input(value: object) -> dict[str, Any]:
         "template_name",
         "library_search",
         "brand_label",
+        "channel_target",
         "collection_links",
         "collection_replace",
     }:

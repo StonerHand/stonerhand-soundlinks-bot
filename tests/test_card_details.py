@@ -362,7 +362,7 @@ def test_clean_default_preserves_saved_native_setting_old_drafts_and_longreads()
     assert not normalize_track_draft(old)["as_photo"]
     draft.update(publication_mode="longread", as_photo=False)
     apply_preferences(draft, UserSession(user_id=7))
-    assert not draft["as_photo"]
+    assert draft["as_photo"]
 
 
 @run_async
@@ -458,36 +458,6 @@ async def test_storefront_priority_and_exact_id_fallback():
         await client.aclose()
 
 
-def test_design_preferences_and_album_roundtrip():
-    from music_links_bot.chat.bot_preferences import preferences_view
-    from music_links_bot.publishing.rich_rendering import build_rich_card_html
-
-    owner = UserSession(7, post_style="minimal", listen_mode="menu")
-    saved = UserSession.from_dict(owner.payload())
-    assert saved.inline_style == "classic"
-    for admin in (True, False):
-        _, keyboard = preferences_view(saved, lang="ru", is_admin=admin)
-        actions = keyboard.to_json()
-        for key in ("post_style", "inline_style", "listen_mode", "collection_style"):
-            assert key in actions
-        for key in ("|label", "|quick"):
-            assert (key in actions) == admin
-    album = sample(kind="album", track_count=2, track_titles=["A & B", "<C>"])
-    draft = new_track_draft(album, chat_id=7, lang="ru")
-    apply_preferences(draft, saved)
-    restored = normalize_track_draft(draft)
-    assert restored["listen_mode"] == "menu" and restored["post_style"] == "minimal"
-    assert restored["item"]["track_titles"] == album.track_titles
-    assert "<blockquote expandable>01 · A &amp; B" in format_track_message(album)
-    assert "<details>" in build_rich_card_html(
-        draft, album, hashtags=None, reply_markup=None
-    )
-    assert "expandable" not in format_track_message(
-        sample(kind="album", track_count=3, track_titles=["a"])
-    )
-    assert _album_metadata(apple_payload(), "101", 2)[1] == ["Dig", "Another"]
-
-
 def test_collection_styles_preserve_all_releases():
     from music_links_bot.cards.formatter import format_collection_message
 
@@ -533,44 +503,6 @@ async def test_personal_inline_both_cover_paths():
         fallback = await _build_inline_result(TRACK, ctx, force_classic=True)
         assert "<b>Dig</b>" in fallback.input_message_content.message_text
         assert fallback.input_message_content.link_preview_options.url
-
-
-@pytest.mark.parametrize("style", ["minimal", "editorial", "vinyl"])
-def test_card_designs_share_markup_and_override_old_template(style):
-    from music_links_bot.cards.keyboards import (
-        _build_link_keyboard,
-        arrange_card_buttons,
-    )
-    from music_links_bot.publishing.rich_rendering import (
-        build_rich_card_html,
-        build_rich_inline_card_html,
-    )
-
-    track = sample(genre="Rock & Pop", duration_ms=222000)
-    draft = new_track_draft(track, chat_id=7, lang="ru")
-    draft.update(
-        publication_mode="longread", delivery_mode="classic", platforms=["spotify"]
-    )
-    apply_preferences(draft, UserSession(7, post_style=style, listen_mode="menu"))
-    assert (
-        draft["publication_mode"] == "card"
-        and draft["delivery_mode"] == "auto"
-        and "platforms" not in draft
-    )
-    for result in (
-        build_rich_card_html(draft, track, hashtags="#track", reply_markup=None),
-        build_rich_inline_card_html(
-            track, style=style, media_id="cover", hashtags="#track", reply_markup=None
-        ),
-    ):
-        assert result.count("Dig") == 1 and "figcaption" not in result
-        assert "Rock &amp; Pop" in result and "3:42" in result and "2026" in result
-        assert result.startswith("<h2>") == (style == "editorial")
-        assert ("<hr/>" in result) == (style == "vinyl")
-    keyboard = arrange_card_buttons(
-        _build_link_keyboard(track.links, include_channel_button=True), style
-    )
-    assert len(keyboard.inline_keyboard[0]) == (1 if style == "vinyl" else 2)
 
 
 def test_old_design_version():

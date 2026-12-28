@@ -23,19 +23,15 @@ from music_links_bot.chat.bot_menu import (
 from music_links_bot.chat.bot_ui import (
     build_delete_confirmation_keyboard as _delete_confirmation_keyboard,
     build_deleted_draft_keyboard as _deleted_draft_keyboard,
-    build_publish_confirmation as _build_publish_confirmation,
     editor_appearance_rows,
     editor_hashtag_rows as _editor_hashtag_rows,
     editor_intro_rows as _editor_intro_rows,
     editor_overflow_rows as _editor_overflow_rows,
     editor_platform_rows as _editor_platform_rows,
-    editor_schedule_rows as _editor_schedule_rows,
     editor_template_rows as _editor_template_rows,
     editor_text_rows,
     editor_tools_rows,
 )
-from music_links_bot.core.config import is_owner
-from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.core.models import (
     TrackMatch,
@@ -58,7 +54,6 @@ from music_links_bot.editor.bot_release_settings import apply_release_setting
 from music_links_bot.editor.editor_delivery import (
     _deliver_preview_draft,
     _run_primary_editor_action,
-    _schedule_editor_draft,
     _show_delivery_recovery,
 )
 from music_links_bot.editor.editor_screen import (
@@ -125,16 +120,12 @@ _PREFLIGHT_EDITOR_ACTIONS = frozenset(
 )
 
 
-_SCHEDULE_EDITOR_ACTIONS = frozenset({"qt", "q1", "q3", "qe", "qd"})
-
-
 _PRIMARY_EDITOR_ACTIONS = frozenset({"pc", "r", "x", "s", "c"})
 
 
 _PENDING_EDITOR_INPUTS = {
     "ti": "intro",
     "hi": "hashtags",
-    "qi": "schedule",
     "ci": "cover",
     "tn": "template_name",
 }
@@ -232,22 +223,6 @@ async def _handle_editor_navigation(
             show_alert=not bool(sent),
         )
         return True
-    elif screen == BuilderScreen.SCHEDULE:
-        text = (
-            f"{get_text(lang, 'schedule_title')}\n\n"
-            f"<blockquote><b>{escape(track.artist)}</b> — {escape(track.title)}</blockquote>"
-        )
-        timezone_name = str(
-            context.application.bot_data.get("timezone_name") or "Europe/Moscow"
-        )
-        from music_links_bot.core.human_time import human_zone
-
-        text += "\n\n" + get_text(lang, "schedule_timezone").format(
-            zone=escape(human_zone(timezone_name, lang=lang))
-        )
-        keyboard = InlineKeyboardMarkup(
-            _editor_schedule_rows(draft_id, draft, timezone_name=timezone_name)
-        )
     elif screen == BuilderScreen.TEMPLATES:
         presets = await load_presets(
             context, query.from_user.id if query.from_user else 0
@@ -486,39 +461,8 @@ async def _handle_pending_editor_action(request: EditorActionRequest) -> bool:
     return True
 
 
-async def _open_editor_publish_confirmation(request: EditorActionRequest) -> bool:
-    if request.action != "p":
-        return False
-    if not request.draft.get("can_publish") or not is_owner(
-        request.context, request.user_id
-    ):
-        await request.query.answer(
-            get_text(request.lang, "ed_admin_only"),
-            show_alert=True,
-        )
-        return True
-    target = str(channel_target(request.context.application.bot_data))
-    text, keyboard = _build_publish_confirmation(
-        request.draft_id,
-        request.track,
-        target=target,
-        lang=request.lang,
-    )
-    await request.query.answer()
-    await _edit_editor_message(
-        request.query,
-        request.context,
-        request.draft,
-        text,
-        keyboard,
-    )
-    return True
-
-
 async def _run_locked_editor_action(request: EditorActionRequest) -> bool:
-    if request.action in _SCHEDULE_EDITOR_ACTIONS:
-        lock_action = "schedule"
-    elif request.action in {"pc", "r", "x"}:
+    if request.action in {"pc", "r", "x"}:
         # Publish, repeat and replace all affect the same channel post.
         lock_action = "publish"
     elif request.action in _PRIMARY_EDITOR_ACTIONS:
@@ -539,18 +483,7 @@ async def _run_locked_editor_action(request: EditorActionRequest) -> bool:
     try:
         if request.action in _PRIMARY_EDITOR_ACTIONS:
             await _show_action_busy(request.query, request.lang)
-        if request.action in _SCHEDULE_EDITOR_ACTIONS:
-            await _schedule_editor_draft(
-                request.query,
-                request.context,
-                request.action,
-                request.draft,
-                lang=request.lang,
-                publish_at=request.schedule_at,
-                draft_id=request.draft_id,
-            )
-        else:
-            await _run_primary_editor_action(request)
+        await _run_primary_editor_action(request)
     except DeliveryBlockedError as exc:
         await _show_delivery_recovery(request, exc.receipt)
     finally:
@@ -612,18 +545,19 @@ async def _handle_editor_action(query, context, action: str, draft_id: str) -> N
             await query.answer(get_text(user_lang, "ed_expired"), show_alert=True)
             return
         revision = int(raw_revision)
-    schedule_at = None
-    if action == "qt":
-        draft_id, separator, raw_timestamp = draft_id.partition(":")
-        if (
-            not separator
-            or not raw_timestamp.isascii()
-            or not raw_timestamp.isdigit()
-            or len(raw_timestamp) > 11
-        ):
-            await query.answer(get_text(user_lang, "schedule_stale"), show_alert=True)
-            return
-        schedule_at = int(raw_timestamp)
+    if action.startswith("q") or action in {
+        "sv",
+        "ap",
+        "ls",
+        "tools",
+        "tp",
+        "tn",
+        "p",
+        "r",
+        "x",
+    }:
+        await query.answer(get_text(user_lang, "ed_expired"), show_alert=True)
+        return
     draft = await _load_draft(context, draft_id)
     if draft is None:
         await query.answer(get_text(user_lang, "ed_expired"), show_alert=True)
@@ -679,7 +613,6 @@ async def _handle_editor_action(query, context, action: str, draft_id: str) -> N
         draft=draft,
         lang=lang,
         track=TrackMatch(**draft["item"]),
-        schedule_at=schedule_at,
     )
     from music_links_bot.editor.bot_publish_undo import handle_unpublish
     from music_links_bot.editor.bot_workspace import handle_workspace_action
@@ -693,7 +626,6 @@ async def _handle_editor_action(query, context, action: str, draft_id: str) -> N
         _handle_editor_shortcut,
         _handle_named_editor_template,
         _handle_pending_editor_action,
-        _open_editor_publish_confirmation,
         _run_locked_editor_action,
         _handle_editor_delivery_setting,
     ):

@@ -5,9 +5,6 @@ import unittest
 from types import SimpleNamespace
 
 from music_links_bot.core.models import TrackMatch
-from music_links_bot.editor.editor_delivery import (
-    _duplicate_post_keyboard,
-)
 from music_links_bot.lookup.bot_lookup import LookupBundle, SourceStatus
 from music_links_bot.lookup.bot_lookup_flow import (
     _send_partial_lookup_status,
@@ -200,21 +197,6 @@ class PublicationStateTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(record["message_id"], 42)
         self.assertEqual(record["url"], "https://t.me/stonerhand/42")
-
-    def test_duplicate_menu_offers_repeat_replace_and_old_post(self) -> None:
-        keyboard = _duplicate_post_keyboard(
-            "draft1",
-            {
-                "message_id": 42,
-                "url": "https://t.me/stonerhand/42",
-            },
-            lang="ru",
-        )
-        labels = [button.text for row in keyboard.inline_keyboard for button in row]
-        self.assertIn("📣 Опубликовать снова", labels)
-        self.assertIn("🔄 Заменить старый пост", labels)
-        self.assertIn("🔗 Открыть тот пост", labels)
-        self.assertIn("✕ Отмена", labels)
 
 
 class InlineStorageTests(unittest.IsolatedAsyncioTestCase):

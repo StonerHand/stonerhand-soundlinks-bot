@@ -5,10 +5,8 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from zoneinfo import ZoneInfo
 
 from telegram import InlineKeyboardMarkup
 
@@ -28,16 +26,8 @@ from music_links_bot.chat.bot_ui import (
     build_create_keyboard,
     build_error_keyboard,
     build_home_text,
-    build_publish_confirmation,
     build_start_keyboard,
-    editor_appearance_rows,
     editor_hashtag_rows,
-    editor_intro_rows,
-    editor_overflow_rows,
-    editor_platform_rows,
-    editor_schedule_rows,
-    editor_text_rows,
-    editor_tools_rows,
 )
 from music_links_bot.chat.crate_view import render_crate
 from music_links_bot.core.draft_model import new_track_draft
@@ -128,26 +118,9 @@ async def main():
         "editor": screen(
             *render_track_draft(draft, context, draft_id="demo", settings=True)
         ),
-        "send": screen(
-            get_text("ru", "ed_actions_title"),
-            InlineKeyboardMarkup(editor_overflow_rows("demo", draft)),
+        "settings": screen(
+            *preferences_view(UserSession(user_id=7), lang="ru", is_admin=True)
         ),
-        "confirm": screen(
-            *build_publish_confirmation("demo", track, target="@stonerhand", lang="ru")
-        ),
-        "schedule": screen(
-            get_text("ru", "schedule_title")
-            + "\n\nSleep — Dopesmoker\n\n"
-            + get_text("ru", "schedule_timezone").format(zone="Москва, UTC+3"),
-            InlineKeyboardMarkup(
-                editor_schedule_rows(
-                    "demo",
-                    draft,
-                    now=datetime(2026, 9, 8, 14, 0, tzinfo=ZoneInfo("Europe/Moscow")),
-                )
-            ),
-        ),
-        "settings": screen(*preferences_view(UserSession(user_id=7), lang="ru")),
         "error": screen(
             "<b>Релиз пока не найден</b>\n\nЗапрос: Sleep — Dopesmoker\nПопробуй уточнить название или пришли ссылку.",
             build_error_keyboard(
@@ -155,33 +128,10 @@ async def main():
             ),
         ),
     }
-    for name, key, builder in (
-        ("appearance", "ed_appearance_title", editor_appearance_rows),
-        ("text", "ed_text_title", editor_text_rows),
-        ("intro", "ed_intro_title", editor_intro_rows),
-        ("tags", "ed_hashtags_title", editor_hashtag_rows),
-        ("tools", "ed_tools_title", editor_tools_rows),
-    ):
-        screens[name] = screen(
-            get_text("ru", key), InlineKeyboardMarkup(builder("demo", draft))
-        )
-    screens["platforms"] = screen(
-        get_text("ru", "ed_platforms_title"),
-        InlineKeyboardMarkup(
-            editor_platform_rows("demo", draft, track, ["spotify", "appleMusic"])
-        ),
+    screens["tags"] = screen(
+        get_text("ru", "ed_hashtags_title"),
+        InlineKeyboardMarkup(editor_hashtag_rows("demo", draft)),
     )
-    for section in (
-        "language",
-        "appearance",
-        "tags",
-        "layout",
-        "grouping",
-        "collection",
-    ):
-        screens["pref_" + section] = screen(
-            *preferences_view(UserSession(user_id=7), lang="ru", section=section)
-        )
     screens["preview"] = screen(*render_track_draft(draft, context))
     demo_drafts = {}
     for index in range(8):
@@ -220,19 +170,6 @@ async def main():
             )
         )
     screens["library"] = screens["drafts0"]
-    for category in ("all", "draft", "scheduled", "published", "saved"):
-        screens["filter_" + category] = screen(
-            *await render_drafts_view(
-                context,
-                user_id=7,
-                lang="ru",
-                draft_ids=list(demo_drafts),
-                load_draft=load,
-                filter_by=category,
-            )
-        )
-    saved = {**draft, "saved_at": 1}
-    screens["saved_card"] = screen(*render_track_draft(saved, context, draft_id="demo"))
     screens["tag_explanation"] = screen(
         tag_explanation(draft, track, "ru"),
         InlineKeyboardMarkup(editor_hashtag_rows("demo", draft)),

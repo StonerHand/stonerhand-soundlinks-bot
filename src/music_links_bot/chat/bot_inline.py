@@ -900,9 +900,9 @@ async def _build_inline_result(
         title=f"{track.artist} — {track.title}",
         description=_inline_description(
             (
-                "Post with every platform button"
+                "Post with a listening link"
                 if lang == "en"
-                else "Пост с кнопками всех площадок"
+                else "Пост с кнопкой прослушивания"
             ),
             lang=lang,
             history=history,
@@ -911,6 +911,7 @@ async def _build_inline_result(
             track, style=prefs.inline_style, include_hashtags=True
         ),
         keyboard=keyboard,
+        source_urls=tuple(track.links.values()),
         preview_url=branded_preview
         or (
             track.thumbnail_url

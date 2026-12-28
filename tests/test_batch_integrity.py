@@ -674,7 +674,7 @@ class BatchIntegrityTests(unittest.IsolatedAsyncioTestCase):
         send.assert_awaited_once()
         rendered = send.await_args.args[2]
         self.assertTrue(rendered.startswith(prefix))
-        self.assertIn("Подборка · 2 релиза", rendered)
+        self.assertIn("2 трека", rendered)
         self.assertEqual(
             send.await_args.kwargs["preview_url"],
             collage_url,

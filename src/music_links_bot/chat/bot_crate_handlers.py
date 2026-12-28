@@ -225,7 +225,13 @@ async def _ask_for_annotation(tap: _CrateTap) -> None:
 
 
 async def _rename(tap: _CrateTap) -> None:
-    await _start_rename(tap.query, tap.context, user_id=tap.user_id, lang=tap.lang)
+    await _start_rename(
+        tap.query,
+        tap.context,
+        user_id=tap.user_id,
+        lang=tap.lang,
+        comment=tap.action.action == "comment",
+    )
 
 
 async def _preview(tap: _CrateTap) -> None:
@@ -323,6 +329,7 @@ _CRATE_SCREENS = {
     "note": _ask_for_annotation,
     "section": _ask_for_annotation,
     "rename": _rename,
+    "comment": _rename,
     "preview": _preview,
     "style": _side_screen,
     "more": _side_screen,
@@ -378,6 +385,9 @@ async def _publish_crate(
         tracks,
         context=context,
         title=title or get_text(lang, "crate_preview_title"),
+        intro_html=await runtime_for(context).get_collection_intro(
+            user_id, urls=crate_urls(items) or [], lang=lang
+        ),
         include_channel_button=False,
     )
     preview = await prepare_preview(
@@ -476,18 +486,20 @@ def _active_undo(undo_map: dict, user_id: int) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-async def _start_rename(query, context, *, user_id: int, lang: str) -> None:
+async def _start_rename(
+    query, context, *, user_id: int, lang: str, comment=False
+) -> None:
     if query.message is None:
         await query.answer()
         return
     prompt = await query.message.reply_text(
-        get_text(lang, "crate_name_prompt"),
+        get_text(lang, "collection_comment_prompt" if comment else "crate_name_prompt"),
         reply_markup=input_prompt_markup(lang),
     )
     runtime = runtime_for(context)
     session = await runtime.get_session(user_id, lang=lang)
     session.pending_input = {
-        "kind": "crate_title",
+        "kind": "crate_comment" if comment else "crate_title",
         "editor_chat_id": query.message.chat_id,
         "editor_message_id": query.message.message_id,
         "prompt_message_id": prompt.message_id,
@@ -523,6 +535,9 @@ async def _show_preview(query, context, *, user_id: int, lang: str, title: str) 
         tracks,
         context=context,
         title=title or get_text(lang, "crate_preview_title"),
+        intro_html=await runtime_for(context).get_collection_intro(
+            user_id, urls=crate_urls(items) or [], lang=lang
+        ),
         include_channel_button=False,
     )
     preview_keyboard = plan.keyboard

@@ -394,13 +394,6 @@ async def publish_flow(app, replay: Replay) -> None:
         "tap publish",
         tap(publish["callback_data"], replay.next_message_id),
     )
-    confirm = _button(calls, lambda _button: True)
-    await run(
-        app,
-        replay,
-        "tap confirm",
-        tap(confirm["callback_data"], replay.next_message_id),
-    )
 
 
 async def main(options: argparse.Namespace) -> None:

@@ -11,7 +11,6 @@ from music_links_bot.cards.publication_contract import require_valid_publication
 from music_links_bot.core.draft_model import prepare_publication_draft
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.release_preferences import card_style
-from music_links_bot.publishing.channel_templates import save_channel_template
 from music_links_bot.publishing.chat_access import PublishAccess, check_publish_access
 from music_links_bot.publishing.publication_preflight import validate_publication
 from music_links_bot.publishing.publication_view import (
@@ -75,8 +74,11 @@ class PublicationService:
         *,
         notify_failure: bool = True,
     ) -> Message | bool | None:
+        from music_links_bot.core.release_preferences import current_presentation
+
         target = (
-            self.context.application.bot_data.get("publish_chat_id")
+            current_presentation.get().channel
+            or self.context.application.bot_data.get("publish_chat_id")
             or f"@{self.channel_username}"
         )
         return await self.deliver(
@@ -186,13 +188,6 @@ class PublicationService:
 
         delivered = sent is not None and sent is not False
         self._record_publication(delivered)
-        if channel_style and delivered:
-            try:
-                await save_channel_template(self.context, target, draft)
-            except Exception:  # noqa: BLE001
-                LOGGER.warning(
-                    "Post delivered, but channel template could not be saved"
-                )
         await self._persist_metrics()
         return sent if delivered else None
 

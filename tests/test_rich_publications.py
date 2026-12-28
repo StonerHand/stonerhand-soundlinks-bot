@@ -111,7 +111,9 @@ class RichPublicationModelTests(unittest.TestCase):
 
         self.assertIn("<tg-collage>", pair)
         self.assertIn("<tg-collage>", collection)
-        self.assertIn("1. Dopesmoker<br/>2. Dopesmoker", collection)
+        self.assertIn(
+            "1. <b>Sleep</b> — Dopesmoker<br/>2. <b>Sleep</b> — Dopesmoker", collection
+        )
 
     def test_rich_collection_groups_artist_and_preserves_remaster_suffixes(
         self,
@@ -131,9 +133,9 @@ class RichPublicationModelTests(unittest.TestCase):
         )
 
         self.assertIn("<h1>Подборка · 2 релиза</h1>", collection)
-        self.assertIn("<b>Blur</b><br/>", collection)
+        self.assertIn("<b>Blur</b> — ", collection)
         self.assertIn(
-            "1. There&#x27;s No Other Way - 2012 Remaster<br/>2. Fool (Remastered 2012)",
+            "1. <b>Blur</b> — There&#x27;s No Other Way - 2012 Remaster<br/>2. <b>blur</b> — Fool (Remastered 2012)",
             collection,
         )
         self.assertIn("Remaster", collection)

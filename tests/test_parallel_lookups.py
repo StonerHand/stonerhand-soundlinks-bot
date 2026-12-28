@@ -237,7 +237,7 @@ def test_a_cover_telegram_already_has_is_not_downloaded_again():
     assert build.await_args.kwargs["label"] == "@stonerhand"
 
 
-def test_a_draft_reads_its_templates_and_the_crate_together():
+def test_a_draft_only_reads_the_crate():
     from unittest.mock import patch
 
     from test_bot import ContextStub, PrivateMessageStub
@@ -245,28 +245,16 @@ def test_a_draft_reads_its_templates_and_the_crate_together():
     from music_links_bot.lookup import bot_lookup_flow
 
     waiting: list[str] = []
-    together = asyncio.Event()
-
-    async def gated(name, result):
-        waiting.append(name)
-        if len(waiting) == 3:
-            together.set()
-        # Read one after another, the first would wait here forever.
-        await asyncio.wait_for(together.wait(), timeout=1)
-        return result
-
-    async def load_template(_context, target):
-        return await gated(f"template {target}", {})
 
     async def load_crate(_bot_data, _user_id):
-        return await gated("crate", [])
+        waiting.append("crate")
+        return []
 
     async def run():
         context = ContextStub()
         context.application.bot_data["admin_chat_id"] = 456
         message = PrivateMessageStub()
         with (
-            patch.object(bot_lookup_flow, "load_channel_template", load_template),
             patch.object(bot_lookup_flow, "load_crate", load_crate),
         ):
             await bot_lookup_flow._send_track_draft(
@@ -276,7 +264,7 @@ def test_a_draft_reads_its_templates_and_the_crate_together():
 
     message = asyncio.run(run())
 
-    assert sorted(waiting) == ["crate", "template @stonerhand", "template user:456"]
+    assert sorted(waiting) == ["crate"]
     assert "Global Warming" in message.replies[-1]
 
 

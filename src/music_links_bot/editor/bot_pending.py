@@ -33,7 +33,6 @@ from music_links_bot.editor.bot_builder import (
     apply_intro_html,
     normalize_crate_title,
     parse_custom_tags,
-    parse_schedule_datetime,
 )
 from music_links_bot.editor.bot_editor_state import (
     draft_owned_by,
@@ -43,12 +42,6 @@ from music_links_bot.editor.editor_view import draft_intro_limit, render_track_d
 from music_links_bot.lookup.bot_stats import message_entities, message_text
 from music_links_bot.publishing.publication_presets import save_named_preset
 from music_links_bot.publishing.publication_view import resolve_draft_hashtags
-from music_links_bot.publishing.publish_queue import (
-    QueueBusyError,
-    QueueFullError,
-    QueueStorageError,
-    add_job,
-)
 from music_links_bot.state.bot_crate import load_crate, save_crate_title
 from music_links_bot.state.bot_runtime import BotRuntime, UserSession
 from music_links_bot.state.bot_storage import (
@@ -61,9 +54,7 @@ from music_links_bot.tg.telegram_text import format_user_note_html, telegram_tex
 LOGGER = logging.getLogger(__name__)
 
 RetryLookup = Callable[[object, ContextTypes.DEFAULT_TYPE, list[str]], Awaitable[None]]
-_DRAFT_INPUT_KINDS = frozenset(
-    {"intro", "hashtags", "schedule", "cover", "template_name"}
-)
+_DRAFT_INPUT_KINDS = frozenset({"intro", "hashtags", "cover"})
 
 
 @dataclass(slots=True, frozen=True)
@@ -142,6 +133,21 @@ async def consume_pending_input(
         saved = await _consume_draft_input(typed)
     elif typed.kind in {"crate_note", "crate_section"}:
         saved = await _consume_annotation(typed)
+    elif typed.kind == "crate_comment":
+        from music_links_bot.chat.bot_crate_handlers import crate_urls
+
+        items = await load_crate(context.application.bot_data, user.id)
+        urls = crate_urls(items) or []
+        if len(urls) < 2:
+            await _refuse(typed, "state_conflict")
+            return True
+        await runtime.remember_collection(
+            user.id,
+            urls=urls,
+            intro_html="" if typed.value == "-" else escape(typed.value[:500]),
+            lang=lang,
+        )
+        saved = _Saved("ed_intro_saved")
     elif typed.kind == "crate_title":
         await save_crate_title(
             context.application.bot_data,
@@ -157,7 +163,7 @@ async def consume_pending_input(
 
     await _clear_pending(runtime, session)
     await _delete_prompt(context, message, pending)
-    if typed.kind in {"crate_title", "crate_note", "crate_section"}:
+    if typed.kind in {"crate_title", "crate_note", "crate_section", "crate_comment"}:
         await _restore_crate_screen(
             message,
             context,
@@ -180,6 +186,43 @@ async def consume_pending_input(
     return True
 
 
+async def _consume_channel(typed):
+    import re
+
+    from telegram.error import TelegramError
+
+    from music_links_bot.chat.bot_preferences import preferences_view, save_globals
+    from music_links_bot.publishing.chat_access import check_publish_access
+
+    if not is_owner(typed.context, typed.user_id):
+        return True
+    target = typed.value.strip()
+    chat = None
+    if re.fullmatch(r"@[a-zA-Z0-9_]{5,32}|-100[0-9]{5,16}", target):
+        try:
+            chat = await typed.context.bot.get_chat(
+                int(target) if target.startswith("-") else target
+            )
+        except TelegramError:
+            pass
+    if (
+        not chat
+        or chat.type != "channel"
+        or not (await check_publish_access(typed.context, chat.id)).allowed
+    ):
+        await typed.message.reply_text(get_text(typed.lang, "simple_invalid"))
+        return True
+    data = typed.context.application.bot_data
+    await save_globals(data, typed.session, {"channel": str(chat.id)})
+    await _clear_pending(typed.runtime, typed.session)
+    text, keyboard = preferences_view(
+        typed.session, lang=typed.lang, is_admin=True, data=data
+    )
+    await typed.message.reply_text(text, reply_markup=keyboard)
+    await _delete_prompt(typed.context, typed.message, typed.pending)
+    return True
+
+
 async def _consume_brand_label(typed: _TypedInput) -> bool:
     await _clear_pending(typed.runtime, typed.session)
     bot_data = typed.context.application.bot_data
@@ -193,7 +236,9 @@ async def _consume_brand_label(typed: _TypedInput) -> bool:
         bot_data.get("kv_store"),
         "" if typed.value in {"-", "—"} else typed.value,
     )
-    text, keyboard = preferences_view(typed.session, lang=typed.lang, is_admin=True)
+    text, keyboard = preferences_view(
+        typed.session, lang=typed.lang, is_admin=True, data=bot_data
+    )
     notice = get_text(typed.lang, "pref_brand_label_saved").format(
         value=escape(brand_label())
     )
@@ -233,6 +278,7 @@ async def _consume_replacement(typed: _TypedInput) -> bool:
 
 _OWN_SCREEN_INPUTS = {
     "brand_label": _consume_brand_label,
+    "channel_target": _consume_channel,
     "library_search": _consume_library_search,
     "replace_source": _consume_replacement,
 }
@@ -393,53 +439,7 @@ async def _apply_draft_input(
         draft["custom_tags"] = combined
         draft["hashtags"] = bool(combined)
         return DraftInputResult("ed_tags_saved")
-    return await _schedule_custom_time(
-        message,
-        context,
-        user_id=user_id,
-        value=value,
-        draft=draft,
-        lang=lang,
-    )
-
-
-async def _schedule_custom_time(
-    message,
-    context,
-    *,
-    user_id: int,
-    value: str,
-    draft: dict,
-    lang: str,
-) -> DraftInputResult:
-    timezone_name = str(
-        context.application.bot_data.get("timezone_name") or "Europe/Moscow"
-    )
-    publish_at = parse_schedule_datetime(value, timezone_name=timezone_name)
-    if publish_at is None:
-        await message.reply_text(
-            get_text(lang, "schedule_invalid"),
-            parse_mode=ParseMode.HTML,
-        )
-        return DraftInputResult()
-    if not draft.get("can_publish") or not is_owner(context, user_id):
-        await message.reply_text(get_text(lang, "ed_admin_only"))
-        return DraftInputResult(clear_pending=True)
-    try:
-        await add_job(context, dict(draft), publish_at)
-    except QueueFullError:
-        await message.reply_text(get_text(lang, "ed_queue_full"))
-        return DraftInputResult()
-    except (QueueBusyError, QueueStorageError):
-        await message.reply_text(get_text(lang, "ed_queue_unavailable"))
-        return DraftInputResult()
-    draft["scheduled_at"] = publish_at
-    from music_links_bot.core.human_time import local_time_html
-
-    return DraftInputResult(
-        "schedule_done",
-        local_time_html(publish_at, timezone_name=timezone_name, lang=lang),
-    )
+    return DraftInputResult(clear_pending=True)
 
 
 async def _delete_prompt(context, message, pending: dict) -> None:

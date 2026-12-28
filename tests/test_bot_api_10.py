@@ -6,12 +6,10 @@ from unittest.mock import AsyncMock, patch
 
 from music_links_bot.chat.bot_app import GROUP_BOT_COMMANDS, GROUP_BOT_COMMANDS_EN
 from music_links_bot.chat.bot_menu import channel_command, help_command
-from music_links_bot.chat.bot_preferences import preferences_view
 from music_links_bot.chat.bot_ui import editor_appearance_rows
 from music_links_bot.core.draft_model import new_track_draft
 from music_links_bot.core.human_time import local_time_html
 from music_links_bot.core.models import TrackMatch
-from music_links_bot.state.bot_runtime import UserSession
 
 
 def _buttons(keyboard) -> list[dict]:
@@ -42,16 +40,6 @@ def _group_update(text: str):
 
 
 class DisabledButtonTests(unittest.TestCase):
-    def test_current_setting_is_a_disabled_button(self) -> None:
-        _, keyboard = preferences_view(
-            UserSession(user_id=7), lang="ru", section="language"
-        )
-        current = [b for b in _buttons(keyboard) if b["text"].startswith("✓ ")]
-
-        self.assertEqual(len(current), 1)
-        self.assertEqual(current[0]["disabled"], {})
-        self.assertNotIn("callback_data", current[0])
-
     def test_current_post_look_is_disabled_and_the_other_stays_clickable(
         self,
     ) -> None:

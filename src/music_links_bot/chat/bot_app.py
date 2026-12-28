@@ -53,7 +53,6 @@ LOGGER = logging.getLogger(__name__)
 PUBLIC_BOT_COMMANDS = (
     BotCommand("start", "🎧 Новый пост и меню"),
     BotCommand("crate", "🎶 Моя подборка"),
-    BotCommand("settings", "⚙️ Язык, вид и подпись"),
     BotCommand("channel", "📣 Проверить бота в канале"),
     BotCommand("help", "❓ Как это работает"),
     BotCommand("privacy", "🔐 Мои данные"),
@@ -61,7 +60,6 @@ PUBLIC_BOT_COMMANDS = (
 PUBLIC_BOT_COMMANDS_EN = (
     BotCommand("start", "🎧 New post and menu"),
     BotCommand("crate", "🎶 My collection"),
-    BotCommand("settings", "⚙️ Language, look and signature"),
     BotCommand("channel", "📣 Check the bot in a channel"),
     BotCommand("help", "❓ How it works"),
     BotCommand("privacy", "🔐 My data"),
@@ -82,29 +80,29 @@ BOT_DESCRIPTIONS = {
     "": (
         "🎧 Музыка → красивый пост за секунды.\n\n"
         "Пришли ссылку или «артист — трек» — бот соберёт пост с обложкой "
-        "и кнопками всех площадок.\n\n"
+        "и кнопкой прослушивания.\n\n"
         "🎶 Несколько ссылок — подборка с коллажем\n"
         "🎬 Песня + клипы — одним постом\n"
         "✏️ Свой текст, теги и вид — в один тап\n"
-        "📣 В любой чат или канал, сразу или по времени\n\n"
+        "📣 В любой чат или канал, в один тап\n\n"
         "Spotify · Apple Music · YouTube · SoundCloud · Deezer · Tidal · "
         "Яндекс Музыка · Bandcamp · NTS"
     ),
     "en": (
         "🎧 Music → a beautiful post in seconds.\n\n"
         "Send a link or “artist — track” and get a post with the cover "
-        "and buttons for every platform.\n\n"
+        "and a listening link.\n\n"
         "🎶 Several links — a collection with a collage\n"
         "🎬 A song + clips — one post\n"
         "✏️ Your text, tags and look — one tap away\n"
-        "📣 To any chat or channel, now or later\n\n"
+        "📣 To any chat or channel, in one tap\n\n"
         "Spotify · Apple Music · YouTube · SoundCloud · Deezer · Tidal · "
         "Yandex Music · Bandcamp · NTS"
     ),
 }
 BOT_SHORT_DESCRIPTIONS = {
-    "": "🎧 Ссылка → красивый пост с обложкой и кнопками всех площадок. Подборки и клипы.",
-    "en": "🎧 A link → a beautiful post with the cover and every platform. Collections and clips.",
+    "": "🎧 Ссылка → красивый пост с обложкой и кнопкой прослушивания. Подборки и клипы.",
+    "en": "🎧 A link → a beautiful post with the cover and a listening link. Collections and clips.",
 }
 
 

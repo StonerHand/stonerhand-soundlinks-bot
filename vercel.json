@@ -17,10 +17,6 @@
       "use": "@vercel/python"
     },
     {
-      "src": "api/queue_worker.py",
-      "use": "@vercel/python"
-    },
-    {
       "src": "api/collage.py",
       "use": "@vercel/python"
     },
@@ -43,10 +39,6 @@
       "dest": "api/health.py"
     },
     {
-      "src": "/api/queue_worker",
-      "dest": "api/queue_worker.py"
-    },
-    {
       "src": "/api/collage",
       "dest": "api/collage.py"
     },
@@ -59,10 +51,6 @@
     {
       "path": "/api/set_webhook",
       "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/queue_worker",
-      "schedule": "5 3 * * *"
     }
   ]
 }

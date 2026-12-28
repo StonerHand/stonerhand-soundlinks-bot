@@ -1168,12 +1168,12 @@
     "en": "← My posts"
   },
   "ed_quick_text": {
-    "ru": "✏️ Текст",
-    "en": "✏️ Text"
+    "ru": "💬 Авторский комментарий",
+    "en": "💬 Comment"
   },
   "ed_quick_tags": {
-    "ru": "# Теги",
-    "en": "# Tags"
+    "ru": "# Изменить хештеги",
+    "en": "# Edit hashtags"
   },
   "ed_quick_buttons": {
     "ru": "🔗 Кнопки",
@@ -1188,8 +1188,8 @@
     "en": "📣 Publish"
   },
   "ed_cover_upload": {
-    "ru": "🖼 Своя обложка",
-    "en": "🖼 Own cover"
+    "ru": "🖼 Заменить обложку",
+    "en": "🖼 Replace cover"
   },
   "pref_defaults": {
     "ru": "Новые посты",
@@ -1874,5 +1874,65 @@
   "crate_uncertain": {
     "ru": "Telegram не подтвердил отправку. Проверь канал перед повторной публикацией.",
     "en": "Delivery unconfirmed. Check the channel before publishing again."
+  },
+  "simple_home": {
+    "ru": "🪨 <b>StonerHand</b>\n\nПришли ссылку или напиши «артист — трек». Для подборки пришли несколько ссылок. Добавь свой текст над ссылками.",
+    "en": "🪨 <b>StonerHand</b>\n\nSend a link or type “artist — track”. Send several links for a collection. Add your own text above the links."
+  },
+  "simple_crate": {
+    "ru": "🎶 Создать подборку",
+    "en": "🎶 Create collection"
+  },
+  "simple_last": {
+    "ru": "🕘 Последние посты",
+    "en": "🕘 Recent posts"
+  },
+  "simple_help": {
+    "ru": "❓ Помощь",
+    "en": "❓ Help"
+  },
+  "simple_tags": {
+    "ru": "Хештеги",
+    "en": "Hashtags"
+  },
+  "simple_list": {
+    "ru": "Трек-лист",
+    "en": "Tracklist"
+  },
+  "simple_channel": {
+    "ru": "📢 Канал",
+    "en": "📢 Channel"
+  },
+  "simple_lang": {
+    "ru": "🌐 Язык",
+    "en": "🌐 Language"
+  },
+  "simple_reset": {
+    "ru": "↺ Настройки по умолчанию",
+    "en": "↺ Reset settings"
+  },
+  "simple_prompt": {
+    "ru": "Сбросить подпись, канал, язык, теги и трек-лист для всех новых постов?",
+    "en": "Reset signature, channel, language, tags and tracklist for all new posts?"
+  },
+  "simple_yes": {
+    "ru": "Сбросить",
+    "en": "Reset"
+  },
+  "simple_target": {
+    "ru": "Пришли @имя или ID канала. У бота должно быть право публикации.",
+    "en": "Send the channel @username or ID. The bot needs permission to post."
+  },
+  "simple_invalid": {
+    "ru": "Не удалось проверить канал и право публикации. Проверь адрес и права бота.",
+    "en": "Cannot verify channel and posting permission. Check the address and permissions."
+  },
+  "simple_owner": {
+    "ru": "Настройки доступны владельцу в личном чате.",
+    "en": "Settings are available to the owner in private chat."
+  },
+  "collection_comment_prompt": {
+    "ru": "Пришли комментарий к текущему списку до 500 знаков или «-», чтобы его убрать.",
+    "en": "Send a comment for this list up to 500 characters, or “-” to remove it."
   }
 }

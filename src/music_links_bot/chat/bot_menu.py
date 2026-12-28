@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from html import escape
-from importlib.resources import files
 from typing import Any
 
 from telegram import InlineKeyboardMarkup, Message, Update
@@ -29,7 +27,6 @@ from music_links_bot.chat.privacy import delete_user_data
 from music_links_bot.core.config import is_owner as _is_owner
 from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text, resolve_lang
-from music_links_bot.editor.bot_builder import active_card_label
 from music_links_bot.lookup.input_routing import input_prompt_markup
 from music_links_bot.state.bot_crate import load_crate
 from music_links_bot.state.bot_runtime import (
@@ -87,24 +84,6 @@ async def home_state(
     return len(items), _is_owner(context, user_id)
 
 
-async def _active_home_card(
-    context: ContextTypes.DEFAULT_TYPE,
-    runtime: BotRuntime,
-    session: UserSession,
-    *,
-    lang: str,
-) -> tuple[str | None, str | None]:
-    draft_id = session.active_draft_id
-    if not draft_id:
-        return None, None
-    draft = await load_draft(context, draft_id)
-    if draft is None or draft.get("deleted_at"):
-        session.active_draft_id = ""
-        await runtime.save_session(session)
-        return None, None
-    return draft_id, active_card_label(draft, get_text(lang, "home_continue"))
-
-
 async def remember_fresh_home_message(
     context: ContextTypes.DEFAULT_TYPE,
     runtime: BotRuntime,
@@ -127,40 +106,9 @@ async def remember_fresh_home_message(
 async def home_view(query, context, *, lang: str) -> tuple[str, InlineKeyboardMarkup]:
     user = query.from_user
     user_id = user.id if user else 0
-    runtime = runtime_for(context)
-    (crate_count, is_admin), session = await asyncio.gather(
-        home_state(context, user_id),
-        runtime.get_session(user_id, lang=lang),
-    )
-    active_draft_id, active_draft_label = await _active_home_card(
-        context, runtime, session, lang=lang
-    )
-    pending = await queue_count(context, is_admin)
-    summary = (
-        await owner_summary(context, session, queued=pending, lang=lang)
-        if is_admin
-        else ""
-    )
-    return (
-        build_home_text(
-            lang=lang,
-            first_name=user.first_name if user else "",
-            crate_count=crate_count,
-            is_admin=is_admin,
-            first_visit=not session.onboarding_seen and not active_draft_id,
-            summary=summary,
-        ),
-        build_start_keyboard(
-            context.bot.username,
-            lang=lang,
-            crate_count=crate_count,
-            is_admin=is_admin,
-            show_example=not session.onboarding_seen and not active_draft_id,
-            active_draft_id=active_draft_id,
-            active_draft_label=active_draft_label,
-            queue_count=pending,
-            first_visit=not session.onboarding_seen and not active_draft_id,
-        ),
+    admin = _is_owner(context, user_id)
+    return build_home_text(lang=lang), build_start_keyboard(
+        context.bot.username, lang=lang, is_admin=admin
     )
 
 
@@ -179,70 +127,19 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     runtime = runtime_for(context)
     if not await runtime.claim_intent(user_id, kind="command", value="start"):
         return
-    session, (crate_count, is_admin) = await asyncio.gather(
-        runtime.get_session(user_id, lang=lang),
-        home_state(context, user_id),
-    )
-    active_draft_id, active_draft_label = await _active_home_card(
-        context, runtime, session, lang=lang
-    )
-    first_visit = message.chat.type == "private" and not session.welcome_seen
-    pending = await queue_count(context, is_admin)
-    summary = (
-        await owner_summary(context, session, queued=pending, lang=lang)
-        if is_admin and session.onboarding_seen
-        else ""
-    )
-    if first_visit:
-        session.welcome_seen = await _send_first_visit_demo(message, lang=lang)
+    session = await runtime.get_session(user_id, lang=lang)
+    session.welcome_seen = session.onboarding_seen = True
     sent = await message.reply_text(
-        build_home_text(
-            lang=lang,
-            first_name=update.effective_user.first_name
-            if update.effective_user
-            else "",
-            crate_count=crate_count,
-            is_admin=is_admin,
-            first_visit=not session.onboarding_seen and not session.active_draft_id,
-            summary=summary,
-        ),
+        build_home_text(lang=lang),
         parse_mode=ParseMode.HTML,
         reply_markup=build_start_keyboard(
-            context.bot.username,
-            lang=lang,
-            crate_count=crate_count,
-            is_admin=is_admin,
-            show_tour=not session.onboarding_seen,
-            show_example=not session.onboarding_seen and not session.active_draft_id,
-            active_draft_id=active_draft_id,
-            active_draft_label=active_draft_label,
-            queue_count=pending,
-            first_visit=not session.onboarding_seen and not session.active_draft_id,
+            context.bot.username, lang=lang, is_admin=_is_owner(context, user_id)
         ),
     )
     if message.chat.type == "private":
         await remember_fresh_home_message(
             context, runtime, session, chat_id=message.chat_id, sent=sent
         )
-
-
-async def _send_first_visit_demo(message: Message, *, lang: str) -> bool:
-    """A single branded introduction; the interactive menu still works on failure."""
-    try:
-        resource = files("music_links_bot").joinpath("assets/brandmark.png")
-        from music_links_bot.tg.message_effects import send_with_effect
-
-        with resource.open("rb") as photo:
-            payload = photo.read()
-        await send_with_effect(
-            message.reply_photo,
-            photo=payload,
-            caption=get_text(lang, "welcome_demo_caption"),
-        )
-        return True
-    except (AttributeError, OSError, TelegramError, TypeError):
-        LOGGER.debug("Could not send welcome artwork")
-        return False
 
 
 async def _reply_only_to_sender(message: Message, context, text: str) -> bool:
@@ -367,9 +264,13 @@ async def settings_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     user = update.effective_user
     if message is None or user is None:
         return
+    if not _is_owner(context, user.id) or message.chat.type != "private":
+        await message.reply_text(get_text(update_lang(update), "simple_owner"))
+        return
     session = await runtime_for(context).get_session(user.id, lang=update_lang(update))
     text, keyboard = preferences_view(
         session,
+        data=context.application.bot_data,
         lang=update_lang(update),
         is_admin=_is_owner(
             context, update.effective_user.id if update.effective_user else 0
@@ -505,59 +406,6 @@ async def recent_view(
     return await render_search_view(context, user_id=user_id, lang=lang)
 
 
-async def owner_summary(context, session, *, queued: int, lang: str) -> str:
-    """One line for the owner: what went out this week and what is waiting."""
-    import time as _time
-
-    from music_links_bot.state.bot_storage import load_drafts
-
-    ids = list(dict.fromkeys([*session.saved_draft_ids, *session.recent_draft_ids]))
-    try:
-        drafts = [draft for draft in await load_drafts(context, ids) if draft]
-    except Exception:  # noqa: BLE001 — the summary is optional decoration
-        return ""
-    week_ago = _time.time() - 7 * 86400
-    published = sum(
-        1
-        for draft in drafts
-        if isinstance(draft.get("published_at"), (int, float))
-        and draft["published_at"] >= week_ago
-    )
-    editable = sum(
-        1
-        for draft in drafts
-        if not draft.get("published_at")
-        and not draft.get("scheduled_at")
-        and not draft.get("deleted_at")
-    )
-    from music_links_bot.editor.bot_editor_state import plural
-
-    return get_text(lang, "home_owner_summary").format(
-        published=plural(
-            published, lang=lang, ru=("пост", "поста", "постов"), en=("post", "posts")
-        ),
-        queued=queued,
-        drafts=plural(
-            editable,
-            lang=lang,
-            ru=("черновик", "черновика", "черновиков"),
-            en=("draft", "drafts"),
-        ),
-    )
-
-
-async def queue_count(context: ContextTypes.DEFAULT_TYPE, is_admin: bool) -> int:
-    """Pending channel posts, shown on the home screen only when there are some."""
-    if not is_admin:
-        return 0
-    from music_links_bot.publishing.publish_queue import QueueStorageError, load_jobs
-
-    try:
-        return len(await load_jobs(context))
-    except QueueStorageError:
-        return 0
-
-
 async def drafts_view(
     query, context: ContextTypes.DEFAULT_TYPE, *, lang: str, page: int = 0
 ) -> tuple[str, InlineKeyboardMarkup]:
@@ -569,11 +417,7 @@ async def drafts_view(
         context,
         user_id=user_id,
         lang=lang,
-        draft_ids=list(
-            dict.fromkeys([*session.saved_draft_ids, *session.recent_draft_ids])
-        ),
-        filter_by=session.draft_filter,
-        search=session.draft_query,
+        draft_ids=session.recent_draft_ids[:10],
         load_many=load_drafts,
         page=page,
         load_draft=load_draft,

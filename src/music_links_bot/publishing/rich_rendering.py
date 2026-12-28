@@ -10,7 +10,7 @@ from telegram import InlineKeyboardMarkup
 
 from music_links_bot.cards.formatter import format_collection_message
 from music_links_bot.core.models import TrackMatch, VideoMatch
-from music_links_bot.core.release_preferences import card_style
+from music_links_bot.core.release_preferences import card_style, current_presentation
 from music_links_bot.publishing.publication_model import MusicPublication
 from music_links_bot.tg.telegram_gateway import (
     capability_available,
@@ -424,7 +424,7 @@ def build_music_publication_html(
 
 
 def _tracklist(track: TrackMatch) -> str:
-    if not track.track_titles:
+    if not track.track_titles or not current_presentation.get().tracklist:
         return ""
     from music_links_bot.core.i18n import resolve_lang
 

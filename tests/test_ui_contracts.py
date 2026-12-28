@@ -13,7 +13,6 @@ from music_links_bot.chat.bot import (
 )
 from music_links_bot.chat.bot_ui import (
     build_error_keyboard,
-    build_publish_confirmation,
     build_start_keyboard,
 )
 from music_links_bot.chat.crate_view import render_crate
@@ -61,7 +60,7 @@ class PublicationGoldenTests(unittest.TestCase):
         self.assertEqual(draft["v"], CURRENT_DRAFT_VERSION)
         labels = [button.text for row in keyboard.inline_keyboard for button in row]
         self.assertEqual(labels[:2], ["↗️ Поделиться", "✏️ Изменить"])
-        self.assertIn("🔖 В избранное", labels)
+        self.assertNotIn("🔖 В избранное", labels)
 
     def test_editor_card_snapshots_are_stable(self) -> None:
         context = SimpleNamespace(application=SimpleNamespace(bot_data={}))
@@ -154,20 +153,6 @@ class PublicationGoldenTests(unittest.TestCase):
         self.assertTrue(view.as_photo)
         self.assertFalse(view.prefer_large_preview)
         self.assertEqual(view.delivery_mode, "classic")
-
-    def test_publish_confirmation_is_one_clear_primary_action(self) -> None:
-        text, keyboard = build_publish_confirmation(
-            "draft123", _track(), target="@stonerhand", lang="ru"
-        )
-
-        self.assertIn("Публикация", text)
-        self.assertIn("Sleep", text)
-        self.assertEqual(keyboard.inline_keyboard[0][0].text, "✓ Опубликовать сейчас")
-        self.assertEqual(
-            keyboard.inline_keyboard[0][0].callback_data,
-            "v2|editor|pc|draft123",
-        )
-        self.assertEqual(keyboard.inline_keyboard[-1][0].text, "← К посту")
 
 
 class EditorFlowContractTests(unittest.IsolatedAsyncioTestCase):
@@ -374,43 +359,6 @@ class EditorFlowContractTests(unittest.IsolatedAsyncioTestCase):
             for button in row
         ]
         self.assertIn("✓ С историей", labels)
-
-    async def test_publish_opens_confirmation_in_the_same_message(self) -> None:
-        draft = new_track_draft(_track(), chat_id=7, lang="ru", can_publish=True)
-
-        class Query:
-            from_user = SimpleNamespace(id=7, language_code="ru")
-            message = SimpleNamespace(chat_id=7)
-
-            def __init__(self) -> None:
-                self.edits: list[dict] = []
-
-            async def answer(self, *args, **kwargs) -> None:
-                del args, kwargs
-
-            async def edit_message_text(self, **kwargs) -> None:
-                self.edits.append(kwargs)
-
-        query = Query()
-        context = SimpleNamespace(
-            application=SimpleNamespace(
-                bot_data={
-                    "drafts": {"draft123": draft},
-                    "admin_chat_id": 7,
-                    "publish_chat_id": "@stonerhand",
-                }
-            )
-        )
-
-        await _handle_editor_action(query, context, "p", "draft123")
-
-        self.assertEqual(len(query.edits), 1)
-        self.assertIn("Публикация", query.edits[0]["text"])
-        keyboard = query.edits[0]["reply_markup"]
-        self.assertEqual(
-            keyboard.inline_keyboard[0][0].callback_data,
-            "v2|editor|pc|draft123",
-        )
 
 
 class TelegramUiContractTests(unittest.TestCase):

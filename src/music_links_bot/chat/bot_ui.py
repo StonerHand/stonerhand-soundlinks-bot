@@ -1,23 +1,19 @@
 from __future__ import annotations
 
 import time
-from html import escape
 
 from telegram import InlineKeyboardMarkup
 
 from music_links_bot.core.constants import (
     DRAFT_SHARE_PREFIX,
-    INLINE_EXAMPLE_QUERY,
     MAX_LINKS_PER_MESSAGE,
     PLATFORM_LABELS,
 )
-from music_links_bot.core.human_time import human_datetime
 from music_links_bot.core.i18n import get_text
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.release_presentation import normalize_preset
 from music_links_bot.editor.bot_builder import (
     available_platforms,
-    schedule_timestamp,
     selected_platforms,
 )
 from music_links_bot.state.bot_runtime import encode_callback
@@ -49,23 +45,7 @@ def build_home_text(
     first_visit: bool = False,
     summary: str = "",
 ) -> str:
-    safe_name = escape(first_name.strip()[:40])
-    greeting = get_text(lang, "home_title_new" if first_visit else "home_title")
-    if safe_name and not first_visit:
-        greeting = greeting.replace("{name}", f", {safe_name}")
-    else:
-        greeting = greeting.replace("{name}", "")
-    mode = get_text(lang, "home_mode_admin" if is_admin else "home_mode_user")
-    body_key = "home_body_new" if first_visit else "home_body"
-    text = get_text(lang, body_key).format(
-        greeting=greeting,
-        mode=mode,
-    )
-    if summary and not first_visit:
-        # The owner's dashboard line sits right under the greeting.
-        head, _, rest = text.partition("\n\n")
-        text = f"{head}\n{summary}\n\n{rest}" if rest else f"{head}\n{summary}"
-    return text
+    return get_text(lang, "simple_home")
 
 
 def build_start_keyboard(
@@ -81,73 +61,21 @@ def build_start_keyboard(
     queue_count: int = 0,
     first_visit: bool = False,
 ) -> InlineKeyboardMarkup:
-    """Home: only what is relevant right now — the bot already waits for a link."""
-    del bot_username, is_admin
-    rows = []
-    if first_visit:
-        rows.append(
-            [
-                callback_button(
-                    get_text(lang, "home_create"),
-                    encode_callback("menu", "create"),
-                    tone=ButtonTone.PRIMARY,
-                )
-            ]
+    def key(name, scope, action, **kw):
+        return callback_button(
+            get_text(lang, name), encode_callback(scope, action), **kw
         )
-    if active_draft_id:
-        label = (
-            get_text(lang, "home_continue_named").format(release=active_draft_label)
-            if active_draft_label
-            else get_text(lang, "home_continue")
-        )
-        rows.append(
-            [
-                callback_button(
-                    label,
-                    encode_callback("editor", "b", active_draft_id),
-                    tone=None if first_visit else ButtonTone.PRIMARY,
-                )
-            ]
-        )
-    status_row = []
-    if crate_count:
-        status_row.append(_crate_button(lang, crate_count))
-    if queue_count:
-        status_row.append(
-            callback_button(
-                get_text(lang, "home_queue").format(count=queue_count),
-                encode_callback("queue", "open"),
-            )
-        )
-    if status_row:
-        rows.append(status_row)
-    if show_example:
-        rows.append(
-            [
-                current_chat_button(
-                    get_text(lang, "home_try_example"), INLINE_EXAMPLE_QUERY
-                )
-            ]
-        )
-    rows.append(
+
+    bottom = [key("simple_help", "menu", "help")]
+    if is_admin:
+        bottom.insert(0, key("home_more", "prefs", "open"))
+    return InlineKeyboardMarkup(
         [
-            callback_button(
-                get_text(lang, "home_library"), encode_callback("menu", "library")
-            ),
-            callback_button(
-                get_text(lang, "home_more"), encode_callback("prefs", "open")
-            ),
+            [key("simple_crate", "crate", "open", tone=ButtonTone.PRIMARY)],
+            [key("simple_last", "menu", "drafts")],
+            bottom,
         ]
     )
-    if show_tour:
-        rows.append(
-            [
-                callback_button(
-                    get_text(lang, "quick_tour"), encode_callback("menu", "onboard1")
-                )
-            ]
-        )
-    return InlineKeyboardMarkup(rows)
 
 
 HELP_TOPICS = ("help", "guide", "platforms")
@@ -354,97 +282,6 @@ def build_error_keyboard(
     return InlineKeyboardMarkup(rows)
 
 
-def build_publish_confirmation(
-    draft_id: str,
-    track: TrackMatch,
-    *,
-    target: str,
-    lang: str,
-) -> tuple[str, InlineKeyboardMarkup]:
-    """Compact last check before the only externally visible action."""
-    text = get_text(lang, "publish_confirm").format(
-        artist=escape(track.artist),
-        title=escape(track.title),
-        target=escape(target),
-    )
-    keyboard = InlineKeyboardMarkup(
-        [
-            [
-                callback_button(
-                    get_text(lang, "publish_confirm_button"),
-                    encode_callback("editor", "pc", draft_id),
-                    tone=ButtonTone.SUCCESS,
-                    icon=ButtonIcon.READY,
-                )
-            ],
-            [
-                callback_button(
-                    get_text(lang, "ed_schedule"),
-                    encode_callback("editor", "qs", draft_id),
-                )
-            ],
-            [
-                callback_button(
-                    get_text(lang, "ed_send_self_copy"),
-                    encode_callback("editor", "s", draft_id),
-                )
-            ],
-            [
-                callback_button(
-                    get_text(lang, "ed_back_card"),
-                    encode_callback("editor", "b", draft_id),
-                )
-            ],
-        ]
-    )
-    return text, keyboard
-
-
-def build_duplicate_post_keyboard(
-    draft_id: str,
-    record: dict,
-    *,
-    lang: str,
-) -> InlineKeyboardMarkup:
-    rows = [
-        [
-            InlineKeyboardButton(
-                get_text(lang, "duplicate_repeat"),
-                callback_data=encode_callback("editor", "r", draft_id),
-                style="primary",
-            )
-        ]
-    ]
-    if isinstance(record.get("message_id"), int):
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    get_text(lang, "duplicate_replace"),
-                    callback_data=encode_callback("editor", "x", draft_id),
-                    style="danger",
-                )
-            ]
-        )
-    if record.get("url"):
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    get_text(lang, "duplicate_open"),
-                    url=str(record["url"]),
-                )
-            ]
-        )
-    rows.append(
-        [
-            InlineKeyboardButton(
-                get_text(lang, "cancel"),
-                callback_data=encode_callback("editor", "b", draft_id),
-            )
-        ]
-    )
-    return InlineKeyboardMarkup(rows)
-
-
 def build_onboarding_keyboard(step: int, lang: str) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     if step < 3:
@@ -505,12 +342,11 @@ def editor_rows(
             if draft.get("in_crate")
             else cb("ed_add_crate", "c")
         )
-        save_button = cb("ed_saved" if draft.get("saved_at") else "ed_save", "sv")
         # The main action comes first, right under the post.
         if draft.get("can_publish"):
             share_button = _draft_share_button(draft_id, lang)
             rows = [
-                [cb("ed_publish_menu", "p", tone=ButtonTone.PRIMARY)],
+                [cb("ed_publish_menu", "pc", tone=ButtonTone.PRIMARY)],
                 [b for b in (cb("ed_edit_post", "m"), share_button) if b],
             ]
         else:
@@ -518,14 +354,18 @@ def editor_rows(
             share_button = _draft_share_button(draft_id, lang, primary=True)
             rows = [[share_button]] if share_button is not None else []
             rows.append([cb("ed_edit_post", "m"), cb("ed_send_self_short", "s")])
-        rows.append([collection_button, save_button])
+        rows.append([collection_button])
         return rows
-    rows = [[cb("ed_quick_text", "ti"), cb("ed_quick_tags", "hs")]]
+    rows = [[cb("ed_quick_text", "ti")], [cb("ed_quick_tags", "hs")]]
     if not draft.get("source_audio_file_id"):
-        rows.append([cb("ed_quick_look", "ap"), cb("ed_quick_buttons", "ls")])
-    rows.append([cb("ed_quick_more", "tools")])
-    rows.append([cb("ed_done_editing", "b", tone=ButtonTone.PRIMARY)])
-    return append_setting_undo(rows, draft_id, draft)
+        rows.append([cb("ed_cover_upload", "ci")])
+    rows.extend(
+        [
+            [cb("ed_reset_original", "reset")],
+            [cb("ed_done_editing", "b", tone=ButtonTone.PRIMARY)],
+        ]
+    )
+    return rows
 
 
 def draft_share_query(draft_id: str) -> str:
@@ -735,17 +575,12 @@ def editor_intro_rows(draft_id: str, draft: dict) -> list[list[InlineKeyboardBut
 
 def editor_hashtag_rows(draft_id: str, draft: dict) -> list[list[InlineKeyboardButton]]:
     """Every tag control on one screen: toggles, own tags, auto/none and pin."""
-    from music_links_bot.core.release_preferences import (
-        current_presentation,
-        release_preference_key,
-    )
     from music_links_bot.editor.bot_release_settings import tag_choices, tag_code
     from music_links_bot.publishing.publication_view import resolve_draft_hashtags
 
     track = TrackMatch(**draft["item"])
     lang = draft.get("lang") or "ru"
     selected = (resolve_draft_hashtags(draft, track) or "").split()
-    saved = current_presentation.get().tags.get(release_preference_key(track))
 
     def cb(key, action):
         return callback_button(
@@ -768,73 +603,10 @@ def editor_hashtag_rows(draft_id: str, draft: dict) -> list[list[InlineKeyboardB
         if selected
         else None
     )
-    pin = (
-        callback_button(
-            "✓ " + get_text(lang, "ed_tags_pinned"),
-            encode_callback("editor", "hr", draft_id),
-        )
-        if saved is not None and saved == selected
-        else cb("ed_tags_pin", "hp")
-        if selected
-        else None
-    )
-    extra = [button for button in (pin, reset) if button is not None]
-    if extra:
-        rows.append(extra)
+    if reset:
+        rows.append([reset])
     rows.append(_back_to_editor(draft_id, lang))
     return append_setting_undo(rows, draft_id, draft)
-
-
-def editor_schedule_rows(
-    draft_id: str, draft: dict, *, timezone_name: str = "Europe/Moscow", now=None
-) -> list[list[InlineKeyboardButton]]:
-    lang = draft.get("lang") or "ru"
-    rows = []
-    seen: set[int] = set()
-    for action in ("q1", "qe", "qd"):
-        timestamp = schedule_timestamp(action, timezone_name=timezone_name, now=now)
-        if timestamp in seen:
-            continue
-        seen.add(timestamp)
-        # The callback carries the exact displayed instant. An old keyboard
-        # must never silently schedule a different day.
-        label = "🕒 " + human_datetime(
-            timestamp, timezone_name=timezone_name, lang=lang, now=_now_value(now)
-        )
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    label,
-                    callback_data=encode_callback(
-                        "editor", "qt", f"{draft_id}:{timestamp}"
-                    ),
-                )
-            ]
-        )
-    rows.extend(
-        [
-            [
-                InlineKeyboardButton(
-                    get_text(lang, "schedule_custom"),
-                    callback_data=encode_callback("editor", "qi", draft_id),
-                    style="primary",
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    get_text(lang, "ed_back_card"),
-                    callback_data=encode_callback("editor", "b", draft_id),
-                )
-            ],
-        ]
-    )
-    return rows
-
-
-def _now_value(now) -> float | None:
-    if now is None:
-        return None
-    return now.timestamp() if hasattr(now, "timestamp") else float(now)
 
 
 def append_setting_undo(

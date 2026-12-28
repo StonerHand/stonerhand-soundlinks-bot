@@ -24,10 +24,8 @@ from music_links_bot.core.models import (
 from music_links_bot.core.release_preferences import current_presentation
 from music_links_bot.core.release_presentation import (
     compact_release_title,
-    shared_collection_artist,
 )
 from music_links_bot.core.url_utils import (
-    cache_key_for_url,
     is_platform_destination_url,
 )
 from music_links_bot.providers.release_hubs import resolve_release_hub_url
@@ -146,66 +144,29 @@ def _build_link_keyboard(
             release_kind=release_kind,
         )
     )
-    if platform_selection is not None:
-        candidates = platform_selection
-    elif release_hub_url and (
-        max_visible_platforms is None or max_visible_platforms == 1
-    ):
-        candidates = []
-    else:
-        candidates = list(
-            dict.fromkeys((*_get_platform_order(context), *PLATFORM_LABELS))
-        )
-    final_platforms = [
-        key
-        for key in candidates
-        if key in PLATFORM_LABELS and is_platform_destination_url(key, links.get(key))
-    ]
-    if hub_unavailable and platform_selection is None:
-        final_platforms = final_platforms[:1]
-    if max_visible_platforms is not None:
-        final_platforms = final_platforms[: max(0, max_visible_platforms)]
-    if not release_hub_url and not final_platforms:
-        final_platforms = [
-            key
-            for key in PLATFORM_LABELS
-            if is_platform_destination_url(key, links.get(key))
-        ][:1]
-
-    buttons: list[InlineKeyboardButton] = []
-    seen_urls = {cache_key_for_url(release_hub_url)} if release_hub_url else set()
-    # Three services fit one row only with short names ("Apple", "YouTube").
-    short = len(final_platforms) >= 3
-    for platform_key in final_platforms:
-        address = cache_key_for_url(links[platform_key])
-        if address in seen_urls:
-            continue
-        seen_urls.add(address)
-        buttons.append(
-            _url_button(
-                text=f"{prefix}{_platform_button_label(platform_key, context, short=short)}",
-                url=links[platform_key],
-                # Without a release hub the first provider is the main action.
-                style="primary" if not buttons and not release_hub_url else None,
-            )
-        )
-    # The universal release hub is the canonical destination: the main
-    # action, alone on the first row. The services go underneath.
-    rows: list[list[InlineKeyboardButton]] = []
-    if release_hub_url:
-        rows.append(
+    destination = release_hub_url or next(
+        (
+            url
+            for key, url in links.items()
+            if key in PLATFORM_LABELS and is_platform_destination_url(key, url)
+        ),
+        None,
+    )
+    rows = (
+        [
             [
                 _url_button(
-                    _release_hub_button_label(release_kind, release_format, context),
-                    url=release_hub_url,
-                    # The hub is the main action and the only accented button.
+                    prefix
+                    + _release_hub_button_label(release_kind, release_format, context),
+                    url=destination,
                     style="primary",
                 )
             ]
-        )
-    rows.extend(_button_rows(buttons, per_row=3 if short else 2))
-
-    return _keyboard_with_optional_channel(rows, include_channel_button)
+        ]
+        if destination
+        else []
+    )
+    return InlineKeyboardMarkup(rows)
 
 
 PLATFORM_SHORT_LABELS = {
@@ -259,7 +220,7 @@ def _build_collection_keyboard(
         available.append((index, track, destination))
 
     buttons: list[InlineKeyboardButton] = []
-    shared_artist = shared_collection_artist(tracks)
+    shared_artist = None
 
     for index, track, destination in available:
         if is_track_video_pair:
@@ -489,7 +450,7 @@ def _build_mixed_collection_keyboard(
             tracks[0], videos, include_channel_button=include_channel_button
         )
     buttons: list[InlineKeyboardButton] = []
-    shared_artist = shared_collection_artist(tracks)
+    shared_artist = None
     for track in tracks:
         destination = _track_destination(track)
         if destination:
@@ -548,7 +509,7 @@ def _label(key: str) -> str:
 
 MAX_COLLECTION_BUTTON_TITLE = 16
 # "Auto" and "One column" give a long name its own row, so it can say more.
-MAX_WIDE_COLLECTION_BUTTON_TITLE = 40
+MAX_WIDE_COLLECTION_BUTTON_TITLE = 56
 WIDE_COLLECTION_LAYOUTS = frozenset({"auto", "column"})
 _VIDEO_TITLE_NOISE = re.compile(
     r"\s*[(\[][^)\]]*\b(?:official|video|клип|audio|lyrics?|visuali[sz]er|mv|m/v)\b"

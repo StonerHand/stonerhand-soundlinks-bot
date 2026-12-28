@@ -21,7 +21,6 @@ from music_links_bot.core.models import TrackMatch
 from music_links_bot.lookup import mixed_post
 from music_links_bot.lookup.bot_stats import record_delivered
 from music_links_bot.ops.loop_runner import start_background_loop, stop_background_loop
-from music_links_bot.publishing import publish_queue
 from music_links_bot.state.bot_storage import (
     load_search_selection,
     store_draft,
@@ -274,37 +273,6 @@ class WebhookTests(unittest.TestCase):
         finally:
             stop_background_loop(loop, thread)
 
-    def test_queue_http_returns_503_for_storage_outage(self):
-        from http import HTTPStatus
-        from unittest.mock import Mock
-
-        from api import queue_worker
-
-        app = SimpleNamespace(bot_data={}, bot=AsyncMock())
-        loop, thread = start_background_loop("audit-queue-http")
-        handler = queue_worker.handler.__new__(queue_worker.handler)
-        handler.headers = {}
-        handler._send_json = Mock()
-        try:
-            with (
-                patch.object(queue_worker, "is_authorized", return_value=True),
-                patch.object(
-                    queue_worker, "_ensure_application", return_value=(loop, app)
-                ),
-                patch.object(
-                    queue_worker,
-                    "process_due_jobs",
-                    AsyncMock(side_effect=publish_queue.QueueStorageError("offline")),
-                ),
-            ):
-                handler.do_GET()
-            self.assertEqual(
-                handler._send_json.call_args.args[1], HTTPStatus.SERVICE_UNAVAILABLE
-            )
-            self.assertFalse(handler._send_json.call_args.args[0]["ok"])
-        finally:
-            stop_background_loop(loop, thread)
-
 
 class StorageTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -397,18 +365,6 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
             ):
                 self.assertIsNone(await load_search_selection(ctx, key))
 
-    async def test_queue_outage_is_not_an_empty_success(self):
-        ctx = context(self.kv)
-        with (
-            patch.object(
-                publish_queue,
-                "_recover_uncertain_jobs",
-                AsyncMock(side_effect=publish_queue.QueueStorageError("offline")),
-            ),
-            self.assertRaises(publish_queue.QueueStorageError),
-        ):
-            await publish_queue.process_due_jobs(ctx)
-
     async def test_delivery_marker_survives_worker_crash(self):
         ctx = context(self.kv)
         self.assertTrue(
@@ -426,27 +382,3 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
             await self.kv.redis.ttl("seen_update:9893"),
             webhook.DELIVERED_UPDATE_TTL_SECONDS,
         )
-
-    async def test_polling_worker_processes_due_jobs_and_stops(self):
-        from music_links_bot.ops.polling_worker import run_queue, stop_polling_services
-
-        ctx = context()
-        await publish_queue.add_job(
-            ctx, new_track_draft(track(), chat_id=7, lang="ru"), 1
-        )
-        sent = asyncio.Event()
-
-        async def publish(*args, **kwargs):
-            sent.set()
-            return SimpleNamespace(message_id=1)
-
-        ctx.application.bot = ctx.bot
-        with patch(
-            "music_links_bot.publishing.publication_service.PublicationService.publish",
-            publish,
-        ):
-            task = asyncio.create_task(run_queue(ctx.application))
-            ctx.application.bot_data["polling_queue_task"] = task
-            await asyncio.wait_for(sent.wait(), timeout=2)
-            await stop_polling_services(ctx.application)
-        self.assertTrue(task.done())

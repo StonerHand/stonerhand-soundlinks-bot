@@ -11,7 +11,6 @@ from music_links_bot.chat.bot_ui import (
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.editor.bot_builder import (
     BuilderScreen,
-    active_card_label,
     builder_screen,
     normalize_crate_title,
     parse_custom_tags,
@@ -53,25 +52,10 @@ class BuilderJourneyTests(unittest.TestCase):
         keyboard = build_start_keyboard("StonerHandBot", lang="ru", first_visit=True)
         self.assertEqual(
             keyboard.inline_keyboard[0][0].callback_data,
-            "v2|menu|create",
+            "v2|crate|open",
         )
         create = build_create_keyboard(lang="ru")
         self.assertEqual(create.inline_keyboard[-1][0].callback_data, "v2|menu|start")
-
-    def test_named_card_return_is_compact(self) -> None:
-        keyboard = build_start_keyboard(
-            "StonerHandBot",
-            lang="ru",
-            active_draft_id="abc",
-            active_draft_label="Deftones — Rickets",
-        )
-        self.assertEqual(
-            keyboard.inline_keyboard[0][0].text, "📝 Продолжить: Deftones — Rickets"
-        )
-        self.assertEqual(
-            active_card_label({"item": {"artist": "A", "title": "B"}}, "fallback"),
-            "A — B",
-        )
 
     def test_explicit_style_platform_intro_and_tag_flow(self) -> None:
         # Style lives on the single "Вид" screen; old callbacks still open it.
