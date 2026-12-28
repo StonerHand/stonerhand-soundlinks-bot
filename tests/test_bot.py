@@ -107,9 +107,6 @@ from music_links_bot.state.bot_storage import (
     MAX_MEMORY_DRAFTS,
     store_draft as _store_draft,
 )
-from music_links_bot.state.publication_state import (
-    release_fingerprint as _release_fingerprint,
-)
 from music_links_bot.tg.telegram_gateway import reset_capabilities
 
 
@@ -665,14 +662,6 @@ class BotKeyboardTests(unittest.TestCase):
         self.assertTrue(
             all(len(value) <= 120 for value in BOT_SHORT_DESCRIPTIONS.values())
         )
-
-    def test_release_fingerprint_is_stable_and_case_insensitive(self) -> None:
-        first = _release_fingerprint("Black Sabbath", "Paranoid")
-        second = _release_fingerprint("black sabbath", "PARANOID")
-
-        self.assertEqual(first, second)
-        self.assertTrue(first.startswith("posted:"))
-        self.assertNotEqual(first, _release_fingerprint("Sleep", "Dragonaut"))
 
     def test_strip_bot_mention_is_case_insensitive(self) -> None:
         self.assertEqual(

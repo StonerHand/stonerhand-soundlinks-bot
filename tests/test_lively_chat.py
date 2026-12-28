@@ -120,12 +120,7 @@ class EditorPublishCelebrationTests(unittest.IsolatedAsyncioTestCase):
         )
         published = SimpleNamespace(message_id=42, link="https://t.me/stonerhand/42")
 
-        with (
-            unittest.mock.patch.object(
-                bot_editor, "_schedule_mark_posted", new=AsyncMock()
-            ),
-            unittest.mock.patch.object(bot_editor, "_store_draft", new=AsyncMock()),
-        ):
+        with unittest.mock.patch.object(bot_editor, "_store_draft", new=AsyncMock()):
             await bot_editor._finish_editor_publish(request, published)
 
         # The same card becomes the success screen; nothing is deleted or resent.

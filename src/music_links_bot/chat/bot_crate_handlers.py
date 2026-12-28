@@ -23,21 +23,18 @@ from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.release_preferences import release_preference_key
 from music_links_bot.lookup.input_routing import input_prompt_markup
 from music_links_bot.state.bot_crate import (
-    clear_crate_items,
+    clear_with_undo,
+    crate_revision,
+    crate_undo,
     item_index,
-    load_crate,
-    load_crate_title,
+    load_crate_record,
+    load_crate_snapshot,
     move_crate_item,
-    pop_crate_item,
-    restore_crate_item,
-    restore_crate_items,
+    remove_with_undo,
+    undo_crate_edit,
 )
 from music_links_bot.state.bot_runtime import CallbackAction, encode_callback
-from music_links_bot.state.bot_storage import remember_bounded
 from music_links_bot.tg.telegram_buttons import button as InlineKeyboardButton
-
-CRATE_UNDO_SECONDS = 15
-MAX_CRATE_UNDO_RECORDS = 300
 
 
 async def crate_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -50,36 +47,34 @@ async def crate_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 
 async def crate_view(
-    context, user_id: int, items: list, *, lang: str, title, **options
+    context, user_id: int, items: list, *, lang: str, title, intro="", **options
 ):
     """The collection screen with this user's share and publish buttons."""
-    owner = is_publisher(context, user_id)
-    intro = (
-        await runtime_for(context).get_collection_intro(
-            user_id, urls=crate_urls(items) or [], lang=lang
-        )
-        if owner and len(items) >= 2
-        else ""
-    )
     return render_crate(
         items,
         intro=intro,
         lang=lang,
         title=title,
+        target=channel_target(context.application.bot_data),
         share_query=await prepare_share_query(
             context.application.bot_data.get("kv_store"), crate_urls(items) or []
         ),
-        can_publish=owner,
+        can_publish=is_publisher(context, user_id),
         **options,
     )
 
 
 async def load_crate_view(context, user_id: int, *, lang: str, items=None):
-    bot_data = context.application.bot_data
-    if items is None:
-        items = await load_crate(bot_data, user_id)
-    title = await load_crate_title(bot_data, user_id)
-    return await crate_view(context, user_id, items, lang=lang, title=title)
+    record, title = await load_crate_snapshot(context.application.bot_data, user_id)
+    return await crate_view(
+        context,
+        user_id,
+        record["items"] if items is None else items,
+        lang=lang,
+        title=title,
+        intro=record.get("intro", ""),
+        can_undo=crate_undo(record) is not None,
+    )
 
 
 @dataclass(slots=True)
@@ -93,8 +88,8 @@ class _CrateTap:
     user_id: int
     title: str
     items: list[dict]
-    undo_map: dict
-    undo: dict | None
+    intro: str
+    can_undo: bool
 
     @property
     def bot_data(self) -> dict:
@@ -110,7 +105,7 @@ class _CrateChange:
     items: list[dict]
     selected: int | None = None
     notice: str | None = None
-    undo: dict | None = None
+    can_undo: bool = False
 
 
 async def dispatch_crate_action(query, context, action: CallbackAction) -> None:
@@ -119,17 +114,17 @@ async def dispatch_crate_action(query, context, action: CallbackAction) -> None:
         return
     user_id = query.from_user.id
     bot_data = context.application.bot_data
-    undo_map = bot_data.setdefault("crate_undo", {})
+    record, title = await load_crate_snapshot(bot_data, user_id)
     tap = _CrateTap(
         query=query,
         context=context,
         action=action,
         lang=resolve_lang(query.from_user.language_code),
         user_id=user_id,
-        title=await load_crate_title(bot_data, user_id),
-        items=await load_crate(bot_data, user_id),
-        undo_map=undo_map,
-        undo=_active_undo(undo_map, user_id),
+        title=title,
+        items=record["items"],
+        intro=record.get("intro", ""),
+        can_undo=crate_undo(record) is not None,
     )
     if (
         action.action in {"up", "down", "remove", "select"}
@@ -138,7 +133,7 @@ async def dispatch_crate_action(query, context, action: CallbackAction) -> None:
     ):
         # Old positional controls cannot safely identify an item after reordering.
         await query.answer(get_text(tap.lang, "state_conflict"), show_alert=True)
-        await _show_list(tap, _CrateChange(tap.items, undo=tap.undo))
+        await _show_list(tap, _CrateChange(tap.items, can_undo=tap.can_undo))
         return
     screen = _CRATE_SCREENS.get(action.action)
     if screen is not None:
@@ -160,8 +155,9 @@ async def _show_list(tap: _CrateTap, change: _CrateChange) -> None:
         change.items,
         lang=tap.lang,
         title=tap.title,
+        intro=tap.intro,
         selected_index=change.selected,
-        can_undo=change.undo is not None,
+        can_undo=change.can_undo,
     )
     await safe_edit(tap.query, text, keyboard)
 
@@ -240,12 +236,19 @@ async def _rename(tap: _CrateTap) -> None:
         user_id=tap.user_id,
         lang=tap.lang,
         comment=tap.action.action == "comment",
+        revision=crate_revision(tap.items),
     )
 
 
 async def _preview(tap: _CrateTap) -> None:
     await _show_preview(
-        tap.query, tap.context, user_id=tap.user_id, lang=tap.lang, title=tap.title
+        tap.query,
+        tap.context,
+        user_id=tap.user_id,
+        lang=tap.lang,
+        title=tap.title,
+        items=tap.items,
+        intro=tap.intro,
     )
 
 
@@ -274,6 +277,8 @@ async def _publish(tap: _CrateTap) -> None:
         title=tap.title,
         revision=tap.reference,
         items=tap.items,
+        intro=tap.intro,
+        retry=tap.action.action == "retry_publish",
     )
 
 
@@ -287,50 +292,47 @@ async def _move(tap: _CrateTap) -> _CrateChange:
         items,
         selected=item_index(items, tap.reference) if items else None,
         notice=get_text(tap.lang, "crate_order_updated"),
-        undo=tap.undo,
+        can_undo=tap.can_undo,
     )
 
 
 async def _select(tap: _CrateTap) -> _CrateChange:
     return _CrateChange(
-        tap.items, selected=item_index(tap.items, tap.reference), undo=tap.undo
+        tap.items, selected=item_index(tap.items, tap.reference), can_undo=tap.can_undo
     )
 
 
 async def _remove(tap: _CrateTap) -> _CrateChange:
-    items, undo, selected, notice = await _remove_item(
-        tap.bot_data,
-        tap.undo_map,
-        user_id=tap.user_id,
-        index=tap.reference,
-        lang=tap.lang,
+    items, index = await remove_with_undo(tap.bot_data, tap.user_id, tap.reference)
+    return _CrateChange(
+        items,
+        selected=min(index, len(items) - 1) if items and index >= 0 else None,
+        notice=get_text(tap.lang, "crate_removed") if index >= 0 else None,
+        can_undo=index >= 0 or tap.can_undo,
     )
-    return _CrateChange(items, selected=selected, notice=notice, undo=undo)
 
 
 async def _undo(tap: _CrateTap) -> _CrateChange:
-    items, undo, selected, notice = await _restore_last(
-        tap.bot_data, tap.undo_map, user_id=tap.user_id, record=tap.undo, lang=tap.lang
+    items, index = await undo_crate_edit(tap.bot_data, tap.user_id)
+    return _CrateChange(
+        items,
+        selected=index,
+        can_undo=index is None and tap.can_undo,
+        notice=get_text(tap.lang, "crate_restored") if index is not None else None,
     )
-    return _CrateChange(items, selected=selected, notice=notice, undo=undo)
 
 
 async def _clear(tap: _CrateTap) -> _CrateChange:
-    _, previous = await clear_crate_items(tap.bot_data, tap.user_id, tap.reference)
-    undo = {
-        "kind": "clear",
-        "items": previous,
-        "index": 0,
-        "expires_at": time.time() + CRATE_UNDO_SECONDS,
-    }
-    remember_bounded(tap.undo_map, tap.user_id, undo, max_size=MAX_CRATE_UNDO_RECORDS)
-    return _CrateChange([], notice=get_text(tap.lang, "crate_cleared"), undo=undo)
+    items, _ = await clear_with_undo(tap.bot_data, tap.user_id, tap.reference)
+    return _CrateChange(
+        items, notice=get_text(tap.lang, "crate_cleared"), can_undo=True
+    )
 
 
 async def _open(tap: _CrateTap) -> _CrateChange:
     if tap.action.action == "open":
         await _set_pending(tap, {})
-    return _CrateChange(tap.items, undo=tap.undo)
+    return _CrateChange(tap.items, can_undo=tap.can_undo)
 
 
 _CRATE_SCREENS = {
@@ -345,6 +347,7 @@ _CRATE_SCREENS = {
     "more": _side_screen,
     "clear": _confirm_clear,
     "publish": _publish,
+    "retry_publish": _publish,
 }
 _CRATE_CHANGES = {
     "up": _move,
@@ -359,10 +362,19 @@ _CRATE_CHANGES = {
 
 
 async def _publish_crate(
-    query, context, *, user_id: int, lang: str, title: str, revision: str, items=None
+    query,
+    context,
+    *,
+    user_id: int,
+    lang: str,
+    title: str,
+    revision: str,
+    items=None,
+    intro="",
+    retry=False,
 ) -> None:
     """Post the whole collection to the channel in one tap (owner only)."""
-    from telegram.error import TelegramError
+    from telegram.error import BadRequest, Forbidden, RetryAfter, TelegramError
 
     from music_links_bot.cards.collection_plan import (
         build_collection_plan,
@@ -374,18 +386,25 @@ async def _publish_crate(
         require_valid_publication,
     )
     from music_links_bot.cards.sharing import make_channel_safe_keyboard
-    from music_links_bot.chat.crate_view import publication_revision
+    from music_links_bot.chat.crate_view import (
+        collection_delivery_id,
+        publication_revision,
+    )
 
     if not is_publisher(context, user_id):
         await query.answer(get_text(lang, "ed_admin_only"), show_alert=True)
         return
     if items is None:
-        items = await load_crate(context.application.bot_data, user_id)
-    intro = await runtime_for(context).get_collection_intro(
-        user_id, urls=crate_urls(items) or [], lang=lang
-    )
-    if not items or revision != publication_revision(items, title, intro):
+        record = await load_crate_record(context.application.bot_data, user_id)
+        items, intro = record["items"], record.get("intro", "")
+    target = channel_target(context.application.bot_data)
+    revision, _, attempt = revision.partition("~")
+    if not items or revision != publication_revision(
+        items, title, intro, target=target, lang=lang
+    ):
         await query.answer(get_text(lang, "state_conflict"), show_alert=True)
+        text, keyboard = await load_crate_view(context, user_id, lang=lang)
+        await safe_edit(query, text, keyboard)
         return
     if any(issue.blocking for issue in collection_issues(items)):
         await query.answer(get_text(lang, "crate_fix_first"), show_alert=True)
@@ -418,30 +437,30 @@ async def _publish_crate(
             requested_count=len(tracks),
         )
     )
-    from telegram.error import BadRequest, Forbidden, RetryAfter
-
     from music_links_bot.publishing.delivery_receipts import (
         DeliveryBlockedError,
         begin_delivery,
         finish_delivery,
+        load_delivery,
     )
 
-    target = channel_target(context.application.bot_data)
+    draft_id = f"crate-{user_id}-{collection_delivery_id(items, title, intro)}"
+    if retry and (not attempt.isascii() or not attempt.isdigit() or len(attempt) > 8):
+        await query.answer(get_text(lang, "state_conflict"), show_alert=True)
+        return
     try:
         intent = await begin_delivery(
             context,
-            {
-                "editor_draft_id": f"crate-{user_id}-{revision}",
-                "chat_id": user_id,
-            },
+            {"editor_draft_id": draft_id, "chat_id": user_id},
             target,
+            reviewed_attempt=int(attempt) if retry else None,
         )
-    except DeliveryBlockedError:
-        await query.answer(get_text(lang, "action_duplicate"))
+    except DeliveryBlockedError as exc:
+        await _show_crate_delivery(query, lang, revision, exc.receipt)
         return
     try:
         sent = await context.bot.send_message(
-            chat_id=target,
+            chat_id=intent[1]["target"] if intent is not None else target,
             text=plan.text,
             parse_mode=ParseMode.HTML,
             reply_markup=keyboard,
@@ -452,16 +471,22 @@ async def _publish_crate(
     except TelegramError as exc:
         rejected = isinstance(exc, (BadRequest, Forbidden, RetryAfter))
         await finish_delivery(context, intent, sent=None, confirmed_not_sent=rejected)
-        await query.answer(
-            get_text(lang, "ed_publish_failed" if rejected else "crate_uncertain"),
-            show_alert=True,
-        )
+        if rejected:
+            await query.answer(get_text(lang, "ed_publish_failed"), show_alert=True)
+        else:
+            receipt = await load_delivery(context, draft_id, target)
+            if receipt is None:
+                await query.answer(get_text(lang, "crate_uncertain"), show_alert=True)
+            else:
+                await _show_crate_delivery(query, lang, revision, receipt)
         return
     await finish_delivery(context, intent, sent=sent, confirmed_not_sent=False)
     await query.answer(get_text(lang, "ed_published_toast"))
     from music_links_bot.state.publication_state import _message_url
 
-    url = _message_url(target, getattr(sent, "message_id", None))
+    url = getattr(sent, "link", None) or _message_url(
+        target, getattr(sent, "message_id", None)
+    )
     rows = []
     if url:
         rows.append(
@@ -482,23 +507,49 @@ async def _publish_crate(
     await celebrate(context.bot, query, edit=lambda: safe_edit(query, text, keyboard))
 
 
-def _active_undo(undo_map: dict, user_id: int) -> dict | None:
-    now = time.time()
-    for key, value in list(undo_map.items()):
-        try:
-            active = (
-                isinstance(value, dict) and float(value.get("expires_at") or 0) > now
+async def _show_crate_delivery(query, lang, revision, receipt):
+    from music_links_bot.state.publication_state import _message_url
+
+    status = receipt.get("status")
+    if status == "sending" and receipt.get("started_at", 0) + 60 > time.time():
+        await query.answer(get_text(lang, "action_busy"), show_alert=True)
+        return
+    rows = []
+    if status == "sent":
+        key = "delivery_already_sent"
+        if url := _message_url(receipt.get("target"), receipt.get("message_id")):
+            rows.append(
+                [InlineKeyboardButton(get_text(lang, "ed_open_publication"), url=url)]
             )
-        except (TypeError, ValueError):
-            active = False
-        if not active:
-            undo_map.pop(key, None)
-    value = undo_map.get(user_id)
-    return value if isinstance(value, dict) else None
+    elif status in {"sending", "uncertain"}:
+        key = "delivery_retry_question"
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    get_text(lang, "delivery_retry_confirm"),
+                    callback_data=encode_callback(
+                        "crate", "retry_publish", f"{revision}~{receipt['attempt']}"
+                    ),
+                    style="danger",
+                )
+            ]
+        )
+    else:
+        key = "ed_publish_failed"
+    rows.append(
+        [
+            InlineKeyboardButton(
+                get_text(lang, "crate_back"),
+                callback_data=encode_callback("crate", "open"),
+            )
+        ]
+    )
+    await query.answer()
+    await safe_edit(query, get_text(lang, key), InlineKeyboardMarkup(rows))
 
 
 async def _start_rename(
-    query, context, *, user_id: int, lang: str, comment=False
+    query, context, *, user_id: int, lang: str, comment=False, revision=""
 ) -> None:
     if query.message is None:
         await query.answer()
@@ -511,6 +562,7 @@ async def _start_rename(
     session = await runtime.get_session(user_id, lang=lang)
     session.pending_input = {
         "kind": "crate_comment" if comment else "crate_title",
+        "crate_revision": revision,
         "editor_chat_id": query.message.chat_id,
         "editor_message_id": query.message.message_id,
         "prompt_message_id": prompt.message_id,
@@ -520,8 +572,9 @@ async def _start_rename(
     await query.answer()
 
 
-async def _show_preview(query, context, *, user_id: int, lang: str, title: str) -> None:
-    items = await load_crate(context.application.bot_data, user_id)
+async def _show_preview(
+    query, context, *, user_id: int, lang: str, title: str, items, intro
+) -> None:
     from music_links_bot.cards.collection_plan import (
         build_collection_plan,
         collection_issues,
@@ -546,9 +599,7 @@ async def _show_preview(query, context, *, user_id: int, lang: str, title: str) 
         tracks,
         context=context,
         title=title or get_text(lang, "crate_preview_title"),
-        intro_html=await runtime_for(context).get_collection_intro(
-            user_id, urls=crate_urls(items) or [], lang=lang
-        ),
+        intro_html=intro,
         include_channel_button=False,
     )
     preview_keyboard = plan.keyboard
@@ -577,59 +628,3 @@ async def _show_preview(query, context, *, user_id: int, lang: str, title: str) 
         fallback=tracks[0].thumbnail_url,
     )
     await safe_edit(query, plan.text, keyboard, preview_url=preview)
-
-
-async def _remove_item(
-    bot_data: dict,
-    undo_map: dict,
-    *,
-    user_id: int,
-    index: str,
-    lang: str,
-) -> tuple[list[dict], dict | None, int | None, str | None]:
-    items, (position, removed) = await pop_crate_item(bot_data, user_id, index)
-    record = None
-    notice = None
-    if removed is not None:
-        record = {
-            "entry": removed,
-            "index": position,
-            "expires_at": time.time() + CRATE_UNDO_SECONDS,
-        }
-        remember_bounded(
-            undo_map,
-            user_id,
-            record,
-            max_size=MAX_CRATE_UNDO_RECORDS,
-        )
-        notice = get_text(lang, "crate_removed")
-    selected = min(int(position), len(items) - 1) if items else None
-    return items, record, selected, notice
-
-
-async def _restore_last(
-    bot_data: dict,
-    undo_map: dict,
-    *,
-    user_id: int,
-    record: dict | None,
-    lang: str,
-) -> tuple[list[dict], dict | None, int | None, str | None]:
-    if not record:
-        return await load_crate(bot_data, user_id), None, None, None
-    if record.get("kind") == "clear":
-        items, restored = await restore_crate_items(
-            bot_data, user_id, list(record.get("items") or [])
-        )
-    else:
-        items, restored = await restore_crate_item(
-            bot_data,
-            user_id,
-            index=int(record.get("index") or 0),
-            entry=record.get("entry") or {},
-        )
-    if not restored:
-        return items, record, None, None
-    selected = min(int(record.get("index") or 0), len(items) - 1)
-    undo_map.pop(user_id, None)
-    return items, None, selected, get_text(lang, "crate_restored")

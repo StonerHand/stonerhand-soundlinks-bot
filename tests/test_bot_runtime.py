@@ -73,7 +73,7 @@ class CallbackContractTests(unittest.TestCase):
         self.assertEqual((session.home_chat_id, session.home_message_id), (7, 321))
 
     def test_session_restores_new_editor_inputs(self) -> None:
-        for kind in ("cover", "template_name"):
+        for kind in ("cover",):
             with self.subTest(kind=kind):
                 session = UserSession.from_dict(
                     {

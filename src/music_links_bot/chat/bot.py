@@ -142,17 +142,22 @@ async def bot_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if query is None or parsed is None:
         return
     if action_spec(parsed.scope, parsed.action) is None and parsed.version == "v2":
-        await query.answer()
+        lang = resolve_lang(query.from_user.language_code if query.from_user else None)
+        await query.answer(get_text(lang, "ed_expired"), show_alert=True)
         LOGGER.info(
             "Ignored unknown callback action %s:%s", parsed.scope, parsed.action
         )
         return
 
     runtime = _runtime(context)
+    from music_links_bot.tg.update_execution import current_execution
+
     callback_id = str(
         getattr(query, "id", "") or hashlib.sha256(query.data.encode()).hexdigest()
     )
-    if not await runtime.claim_callback(callback_id):
+    if current_execution.get() is None and not await runtime.claim_callback(
+        callback_id
+    ):
         lang = resolve_lang(query.from_user.language_code if query.from_user else None)
         await query.answer(get_text(lang, "action_duplicate"))
         return

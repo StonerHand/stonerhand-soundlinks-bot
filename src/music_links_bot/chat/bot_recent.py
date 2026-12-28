@@ -20,9 +20,6 @@ async def render_drafts_view(
     lang: str,
     draft_ids: list[str],
     load_draft,
-    page: int = 0,
-    filter_by: str = "all",
-    search: str = "",
     load_many=None,
 ) -> tuple[str, InlineKeyboardMarkup]:
     from music_links_bot.state.bot_storage import valid_state_id

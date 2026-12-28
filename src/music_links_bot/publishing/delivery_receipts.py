@@ -5,7 +5,11 @@ from __future__ import annotations
 import hashlib
 import time
 
+from telegram.error import TelegramError
+
+from music_links_bot.core.constants import CHANNEL_USERNAME
 from music_links_bot.state.durable_state import read_json
+from music_links_bot.state.kvstore import KVUnavailableError
 from music_links_bot.state.state_mutations import mutate_json
 
 RECEIPT_TTL_SECONDS = 90 * 24 * 3600
@@ -18,22 +22,85 @@ class DeliveryBlockedError(RuntimeError):
 
 
 def receipt_key(draft_id, target):
-    digest = hashlib.sha256(str(target).encode()).hexdigest()[:16]
+    digest = hashlib.sha256(str(target).casefold().encode()).hexdigest()[:16]
     return f"manual-delivery:v1:{draft_id}:{digest}"
 
 
-async def begin_delivery(context, draft, target):
+async def _resolve_destination(context, target):
+    """Use a stable channel ID and consult receipts from before ID normalization."""
+    name = str(target)
+    data = context.application.bot_data
+    fallback = data.get("publish_chat_id") or f"@{CHANNEL_USERNAME}"
+    get_chat = getattr(getattr(context, "bot", None), "get_chat", None)
+    if get_chat is None or not (name.startswith("@") or name.startswith("-100")):
+        return target, []
+    # Numeric destinations are already canonical. Resolve once per worker to
+    # discover legacy aliases, including the default public channel.
+    from music_links_bot.state.bot_storage import remember_bounded
+
+    cache = data.setdefault("receipt_channels", {})
+    cached = cache.get(name.casefold())
+    if not cached or cached[0] <= time.monotonic():
+        try:
+            chat = await get_chat(int(name) if name.startswith("-100") else name)
+        except TelegramError as exc:
+            raise KVUnavailableError(
+                "Could not verify publication destination"
+            ) from exc
+        if (
+            not isinstance(chat.id, int)
+            or chat.type != "channel"
+            or (name.startswith("-100") and str(chat.id) != name)
+        ):
+            raise KVUnavailableError("Publication destination is not a channel")
+        aliases = {name.casefold()}
+        if chat.username:
+            aliases.add(f"@{chat.username.casefold()}")
+        if str(fallback).casefold() not in aliases | {str(chat.id)} and str(
+            fallback
+        ).startswith("@"):
+            try:
+                legacy = await get_chat(fallback)
+            except TelegramError:
+                legacy = None
+            if legacy is not None and legacy.id == chat.id:
+                aliases.add(str(fallback).casefold())
+        cached = (time.monotonic() + 300, chat.id, aliases)
+        remember_bounded(cache, name.casefold(), cached, max_size=32)
+    _, canonical, aliases = cached
+    return canonical, sorted(aliases)
+
+
+async def begin_delivery(context, draft, target, *, reviewed_attempt=None):
     draft_id = draft.get("editor_draft_id")
     if not draft_id:
         return None
-    key = receipt_key(draft_id, target)
+    canonical, aliases = await _resolve_destination(context, target)
+    key = receipt_key(draft_id, canonical)
+    legacy = await _legacy_receipt(
+        context,
+        [
+            receipt_key(draft_id, alias)
+            for alias in aliases
+            if receipt_key(draft_id, alias) != key
+        ],
+    )
     retry = draft.pop("repeat_delivery", False)
 
     def begin(previous):
+        previous = previous or legacy
+        if reviewed_attempt is not None:
+            if (
+                previous is None
+                or previous.get("attempt") != reviewed_attempt
+                or previous.get("status") not in {"sending", "uncertain"}
+            ):
+                raise DeliveryBlockedError(previous or {"status": "failed"})
         if (
             previous
             and previous.get("status") in {"sending", "uncertain", "sent"}
             and not retry
+            and reviewed_attempt is None
         ):
             raise DeliveryBlockedError(previous)
         if retry == "reviewed" and previous and previous.get("status") == "sent":
@@ -48,7 +115,7 @@ async def begin_delivery(context, draft, target):
         return {
             "status": "sending",
             "started_at": int(time.time()),
-            "target": target,
+            "target": canonical,
             "attempt": int((previous or {}).get("attempt") or 0) + 1,
         }
 
@@ -126,21 +193,55 @@ async def finish_delivery(context, intent, *, sent, confirmed_not_sent):
         receipts[key] = finish(receipts.get(key))
 
 
-async def forget_delivery(context, draft_id, target):
+async def forget_delivery(context, draft_id, target, *, legacy_alias=None):
     """Allow a new delivery after the previous one was deliberately removed."""
-    key = receipt_key(draft_id, target)
-    kv = context.application.bot_data.get("kv_store")
-    if kv:
-        await kv.delete(key)
-    else:
-        context.application.bot_data.get("delivery_receipts", {}).pop(key, None)
+    canonical, aliases = await _resolve_destination(context, target)
+    data = context.application.bot_data
+    kv = data.get("kv_store")
+    for candidate in {
+        receipt_key(draft_id, destination)
+        for destination in [canonical, *aliases, legacy_alias]
+        if destination is not None
+    }:
+        if kv:
+            from music_links_bot.state.durable_state import delete_value
+
+            await delete_value(kv, candidate)
+        else:
+            data.get("delivery_receipts", {}).pop(candidate, None)
+
+
+async def _legacy_receipt(context, aliases):
+    data = context.application.bot_data
+    kv = data.get("kv_store")
+    for key in aliases:
+        receipt = (
+            await read_json(kv, key)
+            if kv
+            else data.get("delivery_receipts", {}).get(key)
+        )
+        if isinstance(receipt, dict) and receipt.get("status") in {
+            "sent",
+            "sending",
+            "uncertain",
+        }:
+            return receipt
+    return None
 
 
 async def load_delivery(context, draft_id, target):
-    key = receipt_key(draft_id, target)
-    kv = context.application.bot_data.get("kv_store")
-    return (
-        await read_json(kv, key)
-        if kv
-        else context.application.bot_data.get("delivery_receipts", {}).get(key)
+    canonical, aliases = await _resolve_destination(context, target)
+    key = receipt_key(draft_id, canonical)
+    data = context.application.bot_data
+    kv = data.get("kv_store")
+    current = (
+        await read_json(kv, key) if kv else data.get("delivery_receipts", {}).get(key)
+    )
+    return current or await _legacy_receipt(
+        context,
+        [
+            receipt_key(draft_id, alias)
+            for alias in aliases
+            if receipt_key(draft_id, alias) != key
+        ],
     )

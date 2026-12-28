@@ -6,7 +6,7 @@ import re
 from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import Application
 
-from music_links_bot.artwork.cover_style import brand_label
+from music_links_bot.artwork.cover_style import brand_label, cover_label_context
 from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import (
@@ -18,7 +18,7 @@ from music_links_bot.core.i18n import (
 from music_links_bot.core.release_preferences import (
     PresentationPreferences,
     current_presentation,
-    preferences_from_session,
+    normalize_annotations,
     presentation_context,
 )
 from music_links_bot.core.release_presentation import apply_preset
@@ -42,9 +42,6 @@ def apply_shared_design(session: UserSession, defaults: object) -> None:
         raise KVUnavailableError("Invalid publication channel")
     session.default_hashtags = "off" if data.get("tags") == "off" else "auto"
     session.preferred_lang = "en" if data.get("language") == "en" else "ru"
-    session.default_preset = "cover"
-    session.collection_layout = "column"
-    session.collection_grouping = "none"
     preferred_language.set(session.preferred_lang)
     current_presentation.set(
         PresentationPreferences(
@@ -52,9 +49,9 @@ def apply_shared_design(session: UserSession, defaults: object) -> None:
             hashtags=session.default_hashtags == "auto",
             tracklist=data.get("tracklist") != "off",
             channel=channel,
+            annotations=normalize_annotations(session.collection_annotations),
         )
     )
-    current_presentation.set(preferences_from_session(session))
 
 
 class LocalizedApplication(Application):
@@ -65,7 +62,12 @@ class LocalizedApplication(Application):
     async def process_update(self, update: object) -> None:
         from music_links_bot.state.user_state import generation_key, user_state_scope
 
-        with state_scope(), language_context(None), presentation_context():
+        with (
+            state_scope(),
+            language_context(None),
+            presentation_context(),
+            cover_label_context(self.bot_data.get("local_brand_label")),
+        ):
             runtime = self.bot_data.get("runtime")
             user = update.effective_user if isinstance(update, Update) else None
             kv = self.bot_data.get("kv_store")
@@ -252,6 +254,7 @@ async def dispatch_preferences(query, context, action):
                 data["design_defaults"] = patch
             apply_shared_design(session, patch)
             apply_stored_label(None)
+            data.pop("local_brand_label", None)
         else:
             await save_globals(data, session, patch)
         section = "open"

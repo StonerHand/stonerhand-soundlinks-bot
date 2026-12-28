@@ -29,6 +29,8 @@ def remember_publication(draft: dict, message, target) -> None:
     if isinstance(message_id, int):
         draft["published_message_id"] = message_id
         draft["published_target"] = target
+        if channel := getattr(getattr(message, "chat", None), "username", None):
+            draft["published_channel_alias"] = f"@{channel}"
 
 
 async def handle_unpublish(request) -> bool:
@@ -37,7 +39,6 @@ async def handle_unpublish(request) -> bool:
         return False
     from music_links_bot.editor.editor_view import render_track_draft
     from music_links_bot.publishing.delivery_receipts import forget_delivery
-    from music_links_bot.state.publication_state import forget_posted
 
     draft = request.draft
     if not can_undo_publish(draft):
@@ -56,10 +57,15 @@ async def handle_unpublish(request) -> bool:
             get_text(request.lang, "unpublish_failed"), show_alert=True
         )
         return True
-    for key in ("published_at", "published_message_id", "published_target"):
+    alias = draft.get("published_channel_alias")
+    for key in (
+        "published_at",
+        "published_message_id",
+        "published_target",
+        "published_channel_alias",
+    ):
         draft.pop(key, None)
-    await forget_posted(request.context, request.track, target)
-    await forget_delivery(request.context, request.draft_id, target)
+    await forget_delivery(request.context, request.draft_id, target, legacy_alias=alias)
     from music_links_bot.state.bot_storage import store_draft
 
     await store_draft(request.context, request.draft_id, draft)

@@ -79,30 +79,11 @@ class MenuFlowTests(unittest.IsolatedAsyncioTestCase):
         await self._tap("stats")
         self.assertEqual(self.edits[-1][0], "12 &lt;posts&gt;")
 
-    async def test_library_search_prompt_waits_for_a_query(self) -> None:
-        query = await self._tap("postsearch")
-
-        query.message.reply_text.assert_awaited_once()
-        pending = (await self._session()).pending_input
-        self.assertEqual(pending["kind"], "library_search")
-        self.assertEqual(pending["prompt_message_id"], 88)
-        self.assertEqual(self.edits[-1][0], "search")
-
-    async def test_library_filters_accept_only_known_values(self) -> None:
-        await self._tap("postfilter", "published")
-        self.assertEqual((await self._session()).draft_filter, "published")
-        await self._tap("postfilter", "hacked")
-        self.assertEqual((await self._session()).draft_filter, "published")
-        self.assertEqual(self.edits[-1][0], "library")
-
-    async def test_clearing_the_search_forgets_it(self) -> None:
-        session = await self._session()
-        session.draft_query = "kyuss"
-        await self.runtime.save_session(session)
-
-        await self._tap("postsearch_clear")
-
-        self.assertEqual((await self._session()).draft_query, "")
+    async def test_legacy_library_actions_open_latest_drafts(self):
+        for action in ("postsearch", "postfilter", "postsearch_clear"):
+            query = await self._tap(action, "published")
+            query.message.reply_text.assert_not_awaited()
+            self.assertEqual(self.edits[-1][0], "library")
 
     async def test_new_post_drops_a_half_done_input(self) -> None:
         session = await self._session()

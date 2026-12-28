@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import os
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 
 _TRUE = {"1", "true", "yes", "on"}
 
@@ -15,21 +16,37 @@ def photo_branding_enabled() -> bool:
 
 # Set by the bot from Redis (owner edits it in Settings); wins over BRAND_LABEL.
 _LABEL_OVERRIDE: str | None = None
+_REQUEST_LABEL: ContextVar[tuple[str | None] | None] = ContextVar(
+    "cover_label", default=None
+)
 MAX_BRAND_LABEL_LENGTH = 40
 
 
 def set_brand_label_override(value: str | None) -> None:
     global _LABEL_OVERRIDE
     cleaned = " ".join(str(value or "").split())[:MAX_BRAND_LABEL_LENGTH]
-    _LABEL_OVERRIDE = cleaned or None
+    if _REQUEST_LABEL.get() is not None:
+        _REQUEST_LABEL.set((cleaned or None,))
+    else:
+        _LABEL_OVERRIDE = cleaned or None
 
 
 def brand_label_override() -> str | None:
-    return _LABEL_OVERRIDE
+    scoped = _REQUEST_LABEL.get()
+    return scoped[0] if scoped is not None else _LABEL_OVERRIDE
 
 
 def brand_label(default: str = "@stonerhand") -> str:
-    return _LABEL_OVERRIDE or os.getenv("BRAND_LABEL", "").strip() or default
+    return brand_label_override() or os.getenv("BRAND_LABEL", "").strip() or default
+
+
+@contextmanager
+def cover_label_context(label: str | None):
+    token = _REQUEST_LABEL.set((label,))
+    try:
+        yield
+    finally:
+        _REQUEST_LABEL.reset(token)
 
 
 def signature_cache_key() -> str:

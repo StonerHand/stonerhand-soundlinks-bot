@@ -332,7 +332,6 @@ class Release119Journeys(unittest.IsolatedAsyncioTestCase):
     ):
         restored = UserSession.from_dict({"user_id": 7})
         self.assertEqual(restored.saved_draft_ids, [])
-        self.assertEqual(restored.draft_filter, "all")
         restored.pending_input = {
             "kind": "collection_replace",
             "release_key": "a" * 16,

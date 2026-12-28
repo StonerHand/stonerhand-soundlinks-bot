@@ -6,7 +6,6 @@ from music_links_bot.chat.bot_ui import (
     editor_more_rows as _editor_more_rows,
     editor_rows as _editor_rows,
     editor_text_rows,
-    editor_tools_rows,
 )
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.editor.editor_view import render_track_draft as _render_track_draft
@@ -77,20 +76,6 @@ class PostEditorTests(unittest.TestCase):
         self.assertEqual(rows[-1][0].callback_data, "v2|crate|open")
         self.assertIsNone(rows[-1][0].style)
 
-    def test_more_menu_keeps_only_rare_actions(self) -> None:
-        rows = editor_tools_rows("abc123", self._draft())
-        labels = [button.text for row in rows for button in row]
-        self.assertEqual(
-            labels,
-            [
-                "📋 Шаблоны",
-                "🔗 Скопировать ссылку",
-                "↩️ Исходный вид",
-                "🗑 Удалить",
-                "← К редактору",
-            ],
-        )
-
     def test_editor_rows_keep_text_toggle_predictable(self) -> None:
         rows_without_quote = editor_text_rows("abc123", self._draft())
         rows_with_quote = editor_text_rows(
@@ -118,23 +103,6 @@ class PostEditorTests(unittest.TestCase):
         self.assertNotIn(
             "v2|editor|ls|abc123",
             [button.callback_data for row in rows for button in row],
-        )
-
-    def test_editor_offers_fast_search_correction_for_search_drafts(self) -> None:
-        rows = editor_tools_rows(
-            "abc123",
-            self._draft(search_query="Sleep — Dragonaut"),
-        )
-
-        search_row = next(
-            row for row in rows if row[0].callback_data == "v2|editor|a|abc123"
-        )
-        self.assertEqual(search_row[0].text, "🔄 Другой релиз")
-        self.assertEqual(search_row[0].callback_data, "v2|editor|a|abc123")
-        self.assertEqual(search_row[1].text, "✏️ Изменить запрос")
-        self.assertEqual(
-            search_row[1].switch_inline_query_current_chat,
-            "Sleep — Dragonaut",
         )
 
     def test_editor_rows_keep_one_compact_action_row(self) -> None:

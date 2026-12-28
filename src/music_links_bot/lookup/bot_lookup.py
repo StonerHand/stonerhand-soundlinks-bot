@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from copy import deepcopy
 from typing import Any
 
 from telegram import Bot, Message
@@ -207,7 +208,7 @@ async def _shared_resolution(bot_data: dict, source_urls: list[str]) -> LookupBu
 
     task.add_done_callback(finish)
     try:
-        return _report_completed(await asyncio.shield(task))
+        return _report_completed(deepcopy(await asyncio.shield(task)))
     finally:
         control = current_control.get()
         if control is not None:

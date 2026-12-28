@@ -99,8 +99,8 @@ class PreferencesTests(unittest.IsolatedAsyncioTestCase):
             }
         )
         self.assertEqual(
-            (session.preferred_lang, session.default_preset, session.default_hashtags),
-            ("", "", ""),
+            (session.preferred_lang, session.default_hashtags),
+            ("", ""),
         )
 
     async def test_language_is_scoped_to_concurrent_updates_and_reset_on_error(self):
@@ -152,7 +152,7 @@ class PreferencesTests(unittest.IsolatedAsyncioTestCase):
 
     def test_default_choices_do_not_rewrite_existing_draft(self):
         existing = draft_for()
-        session = UserSession(user_id=7, default_preset="minimal")
+        session = UserSession(user_id=7)
         preferences_view(session, lang="ru")
         self.assertTrue(existing["large_preview"])
         self.assertEqual(existing["preset"], "cover")
@@ -184,7 +184,6 @@ class DraftLibraryTests(unittest.IsolatedAsyncioTestCase):
             lang="ru",
             draft_ids=restored.recent_draft_ids,
             load_draft=load_draft,
-            page=1,
         )
         self.assertIn("Последние посты", text)
         labels = [

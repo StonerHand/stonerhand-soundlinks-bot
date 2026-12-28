@@ -101,3 +101,25 @@ def _parse_timezone() -> str:
     except ZoneInfoNotFoundError:
         return "Europe/Moscow"
     return value
+
+
+def resolve_webhook_url(request_host: str | None) -> str:
+    from urllib.parse import urlparse
+
+    raw_base_url = (
+        os.getenv("WEBHOOK_BASE_URL", "").strip()
+        or os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+        or os.getenv("VERCEL_URL", "").strip()
+        or (request_host or "").strip()
+    )
+    if not raw_base_url:
+        raise ValueError("Webhook host is not configured")
+
+    if "://" not in raw_base_url:
+        raw_base_url = f"https://{raw_base_url}"
+
+    parsed = urlparse(raw_base_url)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username:
+        raise ValueError("Webhook base URL must be a public HTTPS URL")
+
+    return f"{parsed.scheme}://{parsed.netloc}/api/telegram"

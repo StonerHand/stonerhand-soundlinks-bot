@@ -40,9 +40,13 @@ from music_links_bot.editor.bot_editor_state import (
 )
 from music_links_bot.editor.editor_view import draft_intro_limit, render_track_draft
 from music_links_bot.lookup.bot_stats import message_entities, message_text
-from music_links_bot.publishing.publication_presets import save_named_preset
 from music_links_bot.publishing.publication_view import resolve_draft_hashtags
-from music_links_bot.state.bot_crate import load_crate, save_crate_title
+from music_links_bot.state.bot_crate import (
+    crate_revision,
+    load_crate,
+    save_crate_intro,
+    save_crate_title,
+)
 from music_links_bot.state.bot_runtime import BotRuntime, UserSession
 from music_links_bot.state.bot_storage import (
     load_draft,
@@ -60,7 +64,6 @@ _DRAFT_INPUT_KINDS = frozenset({"intro", "hashtags", "cover"})
 @dataclass(slots=True, frozen=True)
 class DraftInputResult:
     saved_key: str | None = None
-    schedule_label: str | None = None
     clear_pending: bool = False
 
 
@@ -87,7 +90,6 @@ class _Saved:
     saved_key: str
     draft_id: str = ""
     draft: dict | None = None
-    schedule_label: str | None = None
 
 
 async def consume_pending_input(
@@ -134,19 +136,29 @@ async def consume_pending_input(
     elif typed.kind in {"crate_note", "crate_section"}:
         saved = await _consume_annotation(typed)
     elif typed.kind == "crate_comment":
-        from music_links_bot.chat.bot_crate_handlers import crate_urls
+        from music_links_bot.cards.formatter import prepend_user_html
+        from music_links_bot.state.state_mutations import StateConflictError
 
-        items = await load_crate(context.application.bot_data, user.id)
-        urls = crate_urls(items) or []
-        if len(urls) < 2:
+        data = context.application.bot_data
+        items = await load_crate(data, user.id)
+        expected = pending.get("crate_revision") or crate_revision(items)
+        if len(items) < 2:
             await _refuse(typed, "state_conflict")
             return True
-        await runtime.remember_collection(
-            user.id,
-            urls=urls,
-            intro_html="" if typed.value == "-" else escape(typed.value[:500]),
-            lang=lang,
+        intro = (
+            ""
+            if typed.value == "-"
+            else prepend_user_html(
+                format_user_note_html(
+                    message_text(message), message_entities(message), max_length=500
+                )
+            )
         )
+        try:
+            await save_crate_intro(data, user.id, intro=intro, expected=expected)
+        except StateConflictError:
+            await _refuse(typed, "state_conflict")
+            return True
         saved = _Saved("ed_intro_saved")
     elif typed.kind == "crate_title":
         await save_crate_title(
@@ -181,7 +193,6 @@ async def consume_pending_input(
             lang=lang,
             pending=pending,
             saved_key=saved.saved_key,
-            schedule_label=saved.schedule_label,
         )
     return True
 
@@ -232,10 +243,12 @@ async def _consume_brand_label(typed: _TypedInput) -> bool:
     from music_links_bot.artwork.cover_style import brand_label
     from music_links_bot.chat.bot_preferences import preferences_view
 
-    await save_brand_label(
+    saved = await save_brand_label(
         bot_data.get("kv_store"),
         "" if typed.value in {"-", "—"} else typed.value,
     )
+    if bot_data.get("kv_store") is None:
+        bot_data["local_brand_label"] = saved or None
     text, keyboard = preferences_view(
         typed.session, lang=typed.lang, is_admin=True, data=bot_data
     )
@@ -244,19 +257,6 @@ async def _consume_brand_label(typed: _TypedInput) -> bool:
     )
     await typed.message.reply_text(
         f"{notice}\n\n{text}", parse_mode=ParseMode.HTML, reply_markup=keyboard
-    )
-    await _delete_prompt(typed.context, typed.message, typed.pending)
-    return True
-
-
-async def _consume_library_search(typed: _TypedInput) -> bool:
-    typed.session.draft_query = typed.value[:100]
-    await _clear_pending(typed.runtime, typed.session)
-    from music_links_bot.chat.bot_menu import drafts_view
-
-    text, keyboard = await drafts_view(typed.message, typed.context, lang=typed.lang)
-    await typed.message.reply_text(
-        text, parse_mode=ParseMode.HTML, reply_markup=keyboard
     )
     await _delete_prompt(typed.context, typed.message, typed.pending)
     return True
@@ -279,7 +279,6 @@ async def _consume_replacement(typed: _TypedInput) -> bool:
 _OWN_SCREEN_INPUTS = {
     "brand_label": _consume_brand_label,
     "channel_target": _consume_channel,
-    "library_search": _consume_library_search,
     "replace_source": _consume_replacement,
 }
 
@@ -320,7 +319,7 @@ async def _consume_draft_input(typed: _TypedInput) -> _Saved | None:
             await _clear_pending(typed.runtime, typed.session)
         return None
     await store_draft(typed.context, draft_id, draft)
-    return _Saved(result.saved_key, draft_id, draft, result.schedule_label)
+    return _Saved(result.saved_key, draft_id, draft)
 
 
 async def _consume_annotation(typed: _TypedInput) -> _Saved | None:
@@ -412,9 +411,6 @@ async def _apply_draft_input(
             draft["custom_cover_unique_id"] = str(unique_id)
         draft["as_photo"] = True
         return DraftInputResult("ed_cover_saved")
-    if kind == "template_name":
-        await save_named_preset(context, user_id, value, draft)
-        return DraftInputResult("ed_template_saved")
     if kind == "intro":
         remember_setting_state(draft)
         limit = draft_intro_limit(draft, context)
@@ -492,7 +488,6 @@ async def _restore_draft_screen(
     lang: str,
     pending: dict,
     saved_key: str,
-    schedule_label: str | None,
 ) -> None:
     text, keyboard = render_track_draft(
         draft,
@@ -501,13 +496,7 @@ async def _restore_draft_screen(
         settings=True,
         show_status=True,
     )
-    # The schedule label is already HTML: the moment in the reader's time zone.
-    saved_label = (
-        escape(get_text(lang, saved_key)).format(date=schedule_label)
-        if saved_key == "schedule_done"
-        else escape(get_text(lang, saved_key))
-    )
-    text = f"<b>{saved_label}</b>\n\n{text}"
+    text = f"<b>{escape(get_text(lang, saved_key))}</b>\n\n{text}"
     track = TrackMatch(**draft["item"])
     preview_url = select_preview_url(track.links, context) or track.thumbnail_url
     restored = await edit_pending_screen(

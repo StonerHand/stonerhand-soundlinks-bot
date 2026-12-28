@@ -16,9 +16,9 @@ Layers, bottom to top (a package imports only from packages below it):
 - `artwork/`: signed `/api/collage` images, collages, frames, cover signature.
 - `providers/`: one module per external service, plus release hub links, registry and provider runtime.
 - `cards/`: card texts, keyboards, share links, tags, publication text budget and contract.
-- `publishing/`: channel posts, publication view and service, schedule queue, receipts.
+- `publishing/`: channel posts, publication view and service, delivery receipts and legacy data cleanup.
 - `lookup/`, `editor/`, `chat/`: the scenarios, on one layer and allowed to call each other. `lookup` turns a message into results and delivers them; `editor` is the draft editor; `chat` is app wiring, dispatcher, commands, menus, settings, inline mode, data deletion.
-- `ops/`: production-only bits on top (alerts, release smoke, polling worker, QStash).
+- `ops/`: production-only bits on top (alerts, release smoke and event-loop management).
 
 Rules:
 - Imports are absolute (`from music_links_bot.lookup.track_lookup import …`).

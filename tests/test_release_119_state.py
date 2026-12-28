@@ -245,12 +245,12 @@ class Release119StateTests(unittest.IsolatedAsyncioTestCase):
         kv = RedisModel()
         a, b = BotRuntime(kv), BotRuntime(kv)
         left, right = await asyncio.gather(a.get_session(7), b.get_session(7))
-        left.collection_layout = "compact"
-        right.collection_layout = "column"
+        left.last_query = "first"
+        right.last_query = "second"
         await a.save_session(left)
         with self.assertRaises(StateConflictError):
             await b.save_session(right)
-        self.assertEqual((await a.get_session(7)).collection_layout, "compact")
+        self.assertEqual((await a.get_session(7)).last_query, "first")
 
     async def test_stale_draft_cannot_overwrite_newer_text(self):
         kv = RedisModel()

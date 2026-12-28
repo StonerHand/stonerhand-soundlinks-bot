@@ -22,7 +22,6 @@ from music_links_bot.tg.telegram_buttons import (
     ButtonTone,
     button as InlineKeyboardButton,
     callback_button,
-    current_chat_button,
     disabled_button,
 )
 
@@ -454,69 +453,6 @@ def editor_text_rows(draft_id: str, draft: dict) -> list[list[InlineKeyboardButt
     ]
 
 
-def editor_tools_rows(draft_id: str, draft: dict) -> list[list[InlineKeyboardButton]]:
-    """Rare actions only: everything frequent already sits on the card or editor."""
-    from music_links_bot.chat.release_panel import copy_link_button
-
-    lang = draft.get("lang") or "ru"
-
-    def cb(key, action, **kwargs):
-        return callback_button(
-            get_text(lang, key), encode_callback("editor", action, draft_id), **kwargs
-        )
-
-    first = [cb("ed_templates", "tp")]
-    if draft.get("item"):
-        link = copy_link_button(TrackMatch(**draft["item"]), lang=lang)
-        if link is not None:
-            first.append(link)
-    rows = [first]
-    query = str(draft.get("search_query") or "").strip()
-    if query:
-        rows.append(
-            [
-                cb("search_other", "a"),
-                current_chat_button(get_text(lang, "search_change"), query[:120]),
-            ]
-        )
-    rows.append([cb("ed_reset_original", "reset"), cb("ed_delete", "d")])
-    rows.append(_back_to_editor(draft_id, lang))
-    return rows
-
-
-def editor_template_rows(
-    draft_id: str, draft: dict, presets: list[dict]
-) -> list[list[InlineKeyboardButton]]:
-    lang = draft.get("lang") or "ru"
-    rows: list[list[InlineKeyboardButton]] = []
-    for index, item in enumerate(presets[:8]):
-        name = str(item.get("name") or get_text(lang, "ed_template_unnamed"))
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    name,
-                    callback_data=encode_callback("editor", f"ta{index}", draft_id),
-                ),
-                InlineKeyboardButton(
-                    get_text(lang, "ed_template_delete"),
-                    callback_data=encode_callback("editor", f"td{index}", draft_id),
-                    style=None,
-                ),
-            ]
-        )
-    rows.append(
-        [
-            InlineKeyboardButton(
-                get_text(lang, "ed_template_save"),
-                callback_data=encode_callback("editor", "tn", draft_id),
-                style="primary",
-            )
-        ]
-    )
-    rows.append(_back_to_editor(draft_id, lang))
-    return rows
-
-
 def editor_platform_rows(
     draft_id: str,
     draft: dict,
@@ -700,8 +636,14 @@ def build_delete_confirmation_keyboard(
     )
 
 
-def version_editor_keyboard(keyboard, draft):
-    if keyboard is None or "revision" not in draft:
+def channel_button_version(target):
+    import hashlib
+
+    return hashlib.sha256(str(target).casefold().encode()).hexdigest()[:7]
+
+
+def version_editor_keyboard(keyboard, draft, *, target=None):
+    if keyboard is None:
         return keyboard
     from telegram import InlineKeyboardButton as TelegramButton
 
@@ -712,9 +654,12 @@ def version_editor_keyboard(keyboard, draft):
             data = item.to_dict()
             callback = data.get("callback_data")
             if isinstance(callback, str) and callback.startswith("v2|editor|"):
-                data["callback_data"] = (
-                    callback.split("~", 1)[0] + "~" + str(draft["revision"])
-                )
+                base = callback.split("~", 1)[0]
+                action = base.split("|", 3)[2]
+                if "revision" in draft or action in {"pc", "pr"}:
+                    data["callback_data"] = f"{base}~{draft.get('revision', 0)}"
+                if target is not None and action in {"pc", "pr"}:
+                    data["callback_data"] += "." + channel_button_version(target)
                 if len(data["callback_data"].encode()) > 64:
                     raise ValueError("Versioned editor callback exceeds Telegram limit")
             values.append(TelegramButton.de_json(data, None))

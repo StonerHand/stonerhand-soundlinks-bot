@@ -166,7 +166,6 @@ async def main():
                 lang="ru",
                 draft_ids=list(demo_drafts),
                 load_draft=load,
-                page=page,
             )
         )
     screens["library"] = screens["drafts0"]

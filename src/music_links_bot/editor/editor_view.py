@@ -12,6 +12,7 @@ from music_links_bot.cards.sharing import (
     track_share_url,
 )
 from music_links_bot.chat.bot_ui import editor_rows, version_editor_keyboard
+from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.editor.bot_editor_state import draft_status
@@ -76,7 +77,11 @@ def render_track_draft(
         )
 
     return text, version_editor_keyboard(
-        InlineKeyboardMarkup(editor_rows(draft_id, draft, settings=settings)), draft
+        InlineKeyboardMarkup(editor_rows(draft_id, draft, settings=settings)),
+        draft,
+        target=channel_target(
+            getattr(getattr(context, "application", None), "bot_data", {})
+        ),
     )
 
 

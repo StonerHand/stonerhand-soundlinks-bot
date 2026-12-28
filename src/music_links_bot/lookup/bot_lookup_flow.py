@@ -536,6 +536,7 @@ async def _add_track_drafts_to_crate(
     *,
     user_id: int,
     lang: str,
+    intro: str = "",
 ) -> tuple[list[dict], int]:
     crate_entries: list[tuple[str, dict]] = []
     draft_writes: list[Awaitable[None]] = []
@@ -555,6 +556,7 @@ async def _add_track_drafts_to_crate(
         context.application.bot_data,
         user_id,
         entries=crate_entries,
+        intro=intro,
     )
     return crate_items, added_count
 
@@ -598,6 +600,7 @@ async def _send_track_matches(
                 tracks,
                 user_id=user_id,
                 lang=lang,
+                intro=user_prefix if allow_share and len(tracks) == total else "",
             )
             rows = [
                 [

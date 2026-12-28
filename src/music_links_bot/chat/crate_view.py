@@ -9,6 +9,10 @@ from telegram import InlineKeyboardMarkup
 from music_links_bot.core.constants import MAX_LINKS_PER_MESSAGE
 from music_links_bot.core.i18n import get_text
 from music_links_bot.core.models import TrackMatch
+from music_links_bot.core.release_preferences import (
+    current_presentation,
+    release_preference_key,
+)
 from music_links_bot.state.bot_crate import crate_item_key, crate_revision
 from music_links_bot.state.bot_runtime import encode_callback
 from music_links_bot.tg.telegram_buttons import button
@@ -16,10 +20,28 @@ from music_links_bot.tg.telegram_buttons import button
 Rows = list[list]
 
 
-def publication_revision(items, title, intro):
+def collection_delivery_id(items, title, intro):
     if not title and not intro:
         return crate_revision(items)
     return crate_revision([*items, {"title": title, "intro": intro}])
+
+
+def publication_revision(items, title, intro, *, target, lang):
+    presentation = current_presentation.get()
+    annotations = {}
+    if presentation.annotations:
+        for entry in items:
+            if isinstance(entry.get("item"), dict):
+                key = release_preference_key(
+                    TrackMatch(**{"links": {}, **entry["item"]})
+                )
+                if note := presentation.annotations.get(key):
+                    annotations[key] = note
+    fields = {"title": title, "intro": intro}
+    if annotations:
+        fields["annotations"] = annotations
+    fields.update(target=str(target).casefold(), tags=presentation.hashtags, lang=lang)
+    return crate_revision([*items, fields])
 
 
 def render_crate(
@@ -33,6 +55,7 @@ def render_crate(
     share_query: str | None = None,
     can_publish: bool = False,
     intro: str = "",
+    target: int | str = "@stonerhand",
     screen: str = "main",
 ) -> tuple[str, InlineKeyboardMarkup]:
     """The collection: items, one clear main action, rare actions one tap away."""
@@ -89,6 +112,7 @@ def render_crate(
             can_publish=can_publish,
             title=title,
             intro=intro,
+            target=target,
             share_query=share_query,
         )
     )
@@ -204,6 +228,7 @@ def _main_action_rows(
     can_publish: bool,
     title: str,
     intro: str,
+    target: int | str,
     share_query: str | None,
 ) -> Rows:
     """One primary action: fix the problem, publish, or share."""
@@ -239,7 +264,7 @@ def _main_action_rows(
             cb(
                 "crate_publish",
                 "publish",
-                publication_revision(items, title, intro),
+                publication_revision(items, title, intro, target=target, lang=lang),
                 style="primary",
             )
         ]

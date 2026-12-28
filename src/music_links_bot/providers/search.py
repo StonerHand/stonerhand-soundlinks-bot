@@ -120,20 +120,13 @@ class SearchClient:
         """
         cache_key = cache_key_for_url(source_url)
         candidate = self._candidate_cache.get(cache_key)
-        from_cache = candidate is not None
         if candidate is None:
-            candidate = await self._lookup_apple_candidate(
-                source_url,
-                include_tracks="/album/" in source_url
-                and "i" not in parse_qs(urlparse(source_url).query),
-            )
+            candidate = await self._lookup_apple_candidate(source_url)
         if candidate is None:
             return None
         self._candidate_cache.set(cache_key, candidate)
-        if (
-            from_cache
-            and candidate.kind == "album"
-            and (candidate.duration_ms is None or not candidate.track_titles)
+        if candidate.kind == "album" and (
+            candidate.duration_ms is None or not candidate.track_titles
         ):
             candidate = await self.lookup_release_metadata(candidate.url) or candidate
 
@@ -184,14 +177,10 @@ class SearchClient:
         cached = self._details_cache.get(key)
         if cached is not None:
             return cached
-        try:
-            candidate = await asyncio.wait_for(
-                self._lookup_apple_candidate(source_url, include_tracks=True),
-                timeout=1.45,
-            )
-        except TimeoutError:
-            return None
-        if candidate is not None:
+        candidate = await self._lookup_apple_candidate(source_url, include_tracks=True)
+        if candidate is not None and (
+            candidate.kind != "album" or candidate.track_titles
+        ):
             self._details_cache.set(key, candidate)
         return candidate
 
@@ -367,11 +356,20 @@ class SearchClient:
             except TimeoutError:
                 return None
 
+        def complete(candidate):
+            return candidate is not None and (
+                not include_tracks
+                or candidate.kind != "album"
+                or bool(candidate.track_titles)
+            )
+
+        fallback = None
         try:
-            async with asyncio.timeout(2.5):
+            async with asyncio.timeout(1.45 if include_tracks else 2.5):
                 candidate = await lookup(primary)
-                if candidate is not None:
+                if complete(candidate):
                     return candidate
+                fallback = candidate
                 batch_size = 3 if include_tracks else 2
                 for start in range(0, len(others), batch_size):
                     tasks = [
@@ -380,15 +378,18 @@ class SearchClient:
                     ]
                     try:
                         for ready in asyncio.as_completed(tasks):
-                            if (result := await ready) is not None:
+                            result = await ready
+                            if complete(result):
                                 return result
+                            if fallback is None:
+                                fallback = result
                     finally:
                         for task in tasks:
                             task.cancel()
                         await asyncio.gather(*tasks, return_exceptions=True)
         except TimeoutError:
             LOGGER.debug("Apple storefront lookup timed out")
-        return None
+        return fallback
 
     async def _apple_store_lookup(
         self, item_id: str, country: str, include_tracks: bool
@@ -418,7 +419,11 @@ class SearchClient:
                 payload, item_id, candidate.track_count
             )
         self._remember_candidates(candidates)
-        if candidate and include_tracks:
+        if (
+            candidate
+            and include_tracks
+            and (candidate.kind != "album" or candidate.track_titles)
+        ):
             self._details_cache.set(cache_key_for_url(candidate.url), candidate)
         return candidate
 

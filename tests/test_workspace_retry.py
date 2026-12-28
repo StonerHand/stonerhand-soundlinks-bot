@@ -60,7 +60,7 @@ class DeliveryRetryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(await handle_workspace_action(_request("retry_review")))
 
-        self.assertEqual(self._retry_actions(), ["retry_channel", "b"])
+        self.assertEqual(self._retry_actions(), ["pr", "b"])
 
     async def test_non_owners_never_see_the_channel_retry(self) -> None:
         self.receipts = {-100: {"status": "uncertain"}, 5: {"status": "sending"}}

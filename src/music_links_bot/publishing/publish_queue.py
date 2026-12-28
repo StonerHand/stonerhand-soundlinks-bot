@@ -13,8 +13,6 @@ from music_links_bot.state.kvstore import KVStore, KVUnavailableError
 LOGGER = logging.getLogger(__name__)
 
 QUEUE_KV_KEY = "queue:v1"
-QUEUE_TICK_KV_KEY = "queue:last-tick:v1"
-QUEUE_TICK_STARTED_KV_KEY = "queue:tick-start:v1"
 QUEUE_LOCK_KEY = "queue:lock"
 QUEUE_LOCK_TTL_SECONDS = 30
 QUEUE_MEMORY_KEY = "publish_queue"
@@ -32,10 +30,6 @@ JOB_UNCERTAIN = "uncertain"
 
 class QueueBusyError(RuntimeError):
     """Raised when a concurrent queue mutation still owns the Redis lease."""
-
-
-class QueueFullError(QueueBusyError):
-    """Raised instead of silently evicting an existing scheduled post."""
 
 
 class QueueStorageError(RuntimeError):

@@ -6,10 +6,17 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from test_release_119_state import RedisModel, ctx, draft
+from test_ux_flows import _crate_items
 
 from music_links_bot.core.i18n import get_text
 from music_links_bot.editor import bot_pending
-from music_links_bot.state.bot_crate import save_crate
+from music_links_bot.state.bot_crate import (
+    crate_item_key,
+    crate_revision,
+    load_crate_record,
+    remove_with_undo,
+    save_crate,
+)
 from music_links_bot.state.bot_runtime import BotRuntime
 from music_links_bot.state.bot_storage import store_draft
 
@@ -96,6 +103,30 @@ class PendingInputTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self._reply(message), get_text("ru", key))
                 self.assertEqual(await self._pending_left(), {})
 
+    async def test_comment_survives_another_lookup_and_can_be_cleared(self):
+        data = self.context.application.bot_data
+        items = _crate_items()
+        await save_crate(data, 7, items)
+        revision = crate_revision(items)
+        handled, _ = await self._type(
+            "Ночной <сет>", kind="crate_comment", crate_revision=revision
+        )
+        assert handled
+        await self.runtime.remember_collection(
+            7,
+            urls=[
+                "https://open.spotify.com/track/another",
+                "https://open.spotify.com/track/list",
+            ],
+        )
+        record = await load_crate_record(data, 7)
+        assert record["intro"] == "<blockquote>Ночной &lt;сет&gt;</blockquote>\n\n"
+        await self._type("-", kind="crate_comment", crate_revision=revision)
+        assert (await load_crate_record(data, 7))["intro"] == ""
+        await remove_with_undo(data, 7, crate_item_key(items[0]))
+        await self._type("Старый ввод", kind="crate_comment", crate_revision=revision)
+        assert (await load_crate_record(data, 7))["intro"] == ""
+
     async def test_crate_note_is_saved_and_the_crate_comes_back(self) -> None:
         from music_links_bot.core.models import TrackMatch
         from music_links_bot.core.release_preferences import release_preference_key
@@ -139,15 +170,6 @@ class PendingInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(handled)
         save.assert_not_awaited()
         message.reply_text.assert_not_awaited()
-
-    async def test_library_search_remembers_the_query(self) -> None:
-        with patch(
-            "music_links_bot.chat.bot_menu.drafts_view",
-            new=AsyncMock(return_value=("Мои посты", None)),
-        ):
-            await self._type("kyuss", kind="library_search")
-
-        self.assertEqual((await self.runtime.get_session(USER)).draft_query, "kyuss")
 
     async def test_an_unknown_kind_is_dropped(self) -> None:
         handled, _ = await self._type("x", kind="mystery")

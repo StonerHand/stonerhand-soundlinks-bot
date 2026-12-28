@@ -35,7 +35,9 @@ class ProviderRuntimeTests(unittest.IsolatedAsyncioTestCase):
             first_result, second_result = await asyncio.gather(first, second)
 
         self.assertEqual(calls, 1)
-        self.assertIs(first_result, second_result)
+        self.assertEqual(first_result, second_result)
+        first_result.titles.append("changed")
+        self.assertFalse(second_result.titles)
         self.assertEqual(bot_data["lookup_inflight"], {})
 
     async def test_lookup_cache_preserves_source_order(self) -> None:

@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from PIL import Image
 
-from api.health import _storage_snapshot, handler, overall_service_ok
+from api.health import _storage_snapshot, handler
 from music_links_bot.artwork.collection_collage import compose_collection_collage
 from music_links_bot.core.draft_model import normalize_track_draft
 from music_links_bot.core.url_utils import (
@@ -46,7 +46,6 @@ class ReleaseSafetyTests(unittest.TestCase):
                 "api.health._storage_snapshot",
                 return_value=(
                     {"ok": True, "configured": False},
-                    {"configured": False},
                     {},
                 ),
             ),
@@ -68,9 +67,8 @@ class ReleaseSafetyTests(unittest.TestCase):
         with patch(
             "music_links_bot.state.kvstore.KVStore.from_env", return_value=store
         ):
-            redis, queue, _ = _storage_snapshot()
+            redis, _ = _storage_snapshot()
         self.assertTrue(redis["ok"])
-        self.assertFalse(queue["configured"])
         store.aclose.assert_awaited_once()
         store.ping.assert_awaited_once()
 
@@ -84,17 +82,9 @@ class ReleaseSafetyTests(unittest.TestCase):
         with patch(
             "music_links_bot.state.kvstore.KVStore.from_env", return_value=store
         ):
-            redis, _, _ = _storage_snapshot()
+            redis, _ = _storage_snapshot()
         self.assertTrue(redis["ok"])
         store.get_json_required.assert_not_awaited()
-
-    def test_ambiguous_delivery_requires_attention_even_without_overdue_jobs(self):
-        checks = {"telegram": {"ok": True}, "webhook": {"ok": True}}
-        self.assertFalse(
-            overall_service_ok(
-                checks, {"configured": True, "overdue": 0, "uncertain": 1}
-            )
-        )
 
     def test_provider_aliases_survive_but_wrong_hosts_do_not(self):
         self.assertEqual(

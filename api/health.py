@@ -17,6 +17,7 @@ if str(SRC_PATH) not in sys.path:
     sys.path.insert(0, str(SRC_PATH))
 
 from music_links_bot import __version__
+from music_links_bot.core.config import resolve_webhook_url
 from music_links_bot.core.http_json import send_json
 from music_links_bot.core.logging_config import quiet_transport_logs
 
@@ -26,36 +27,33 @@ TIMEOUT_SECONDS = 8
 
 
 class handler(BaseHTTPRequestHandler):
-    """Read-only Telegram, storage and queue diagnostics; never publish a post."""
+    """Read-only Telegram and storage diagnostics; never publish a post."""
 
     def do_GET(self) -> None:
+        try:
+            expected_url = resolve_webhook_url(getattr(self, "headers", {}).get("host"))
+        except ValueError:
+            expected_url = None
         with ThreadPoolExecutor(max_workers=2) as executor:
             telegram_check = executor.submit(_check_telegram)
-            webhook_check = executor.submit(_check_webhook)
+            webhook_check = executor.submit(_check_webhook, expected_url)
             webhook = webhook_check.result()
             telegram = telegram_check.result()
-        redis, queue, metrics = _storage_snapshot()
-        queue_worker = {
-            "configured": bool(queue.get("configured")),
-            "ok": not queue.get("worker_stale", False),
-            "detail": "stale" if queue.get("worker_stale") else "read-only snapshot",
-        }
+        redis, metrics = _storage_snapshot()
         providers = evaluate_provider_metrics(metrics)
         checks: dict[str, dict] = {
             "telegram": telegram,
             "webhook": webhook,
             "redis": redis,
-            "queue_worker": queue_worker,
             "providers": providers,
         }
-        service_healthy = overall_service_ok(checks, queue)
+        service_healthy = overall_ok(checks)
 
         send_json(
             self,
             {
                 "ok": service_healthy,
                 "checks": checks,
-                "queue": queue,
                 "metrics": metrics,
                 "release": release_info(),
                 "ts": int(time.time()),
@@ -77,16 +75,7 @@ def overall_ok(checks: dict[str, dict]) -> bool:
     if redis_check.get("configured") and not redis_check.get("ok"):
         return False
 
-    worker_check = checks.get("queue_worker", {})
-    return not worker_check.get("configured") or bool(worker_check.get("ok"))
-
-
-def overall_service_ok(checks: dict[str, dict], queue: dict) -> bool:
-    """A configured queue with overdue work is a production failure too."""
-    queue_ok = not queue.get("configured") or not (
-        queue.get("overdue") or queue.get("uncertain")
-    )
-    return overall_ok(checks) and queue_ok
+    return True
 
 
 def evaluate_provider_metrics(metrics: object) -> dict[str, object]:
@@ -141,7 +130,9 @@ def release_info() -> dict[str, str]:
     }
 
 
-def evaluate_webhook_info(payload: object) -> tuple[bool, str]:
+def evaluate_webhook_info(
+    payload: object, *, expected_url: str | None = None
+) -> tuple[bool, str]:
     """getWebhookInfo result → (healthy, detail)."""
     if not isinstance(payload, dict) or not payload.get("ok"):
         return False, "telegram api error"
@@ -154,6 +145,8 @@ def evaluate_webhook_info(payload: object) -> tuple[bool, str]:
     if not url.endswith("/api/telegram"):
         return False, "webhook is not registered"
 
+    if expected_url is not None and url != expected_url:
+        return False, "registered webhook differs from configured URL"
     last_error = str(info.get("last_error_message") or "")
     last_error_date = int(info.get("last_error_date") or 0)
     # A delivery error within the last 15 minutes means updates are failing
@@ -199,12 +192,12 @@ def _check_telegram() -> dict:
     }
 
 
-def _check_webhook() -> dict:
+def _check_webhook(expected_url: str | None) -> dict:
     payload = _telegram_api("getWebhookInfo")
     if payload is None:
         return {"ok": False, "detail": "BOT_TOKEN missing or Telegram unreachable"}
 
-    healthy, detail = evaluate_webhook_info(payload)
+    healthy, detail = evaluate_webhook_info(payload, expected_url=expected_url)
     result = payload.get("result")
     return {
         "ok": healthy,
@@ -215,8 +208,8 @@ def _check_webhook() -> dict:
     }
 
 
-def _storage_snapshot() -> tuple[dict, dict, dict]:
-    """Read Redis health, queue and metrics through one client and event loop."""
+def _storage_snapshot() -> tuple[dict, dict]:
+    """Read Redis health and metrics through one client and event loop."""
     import asyncio
 
     from music_links_bot.state.bot_runtime import METRICS_KV_KEY
@@ -226,7 +219,6 @@ def _storage_snapshot() -> tuple[dict, dict, dict]:
     if kv is None:
         return (
             {"ok": True, "configured": False, "detail": "not configured"},
-            {"configured": False, "size": 0, "overdue": 0},
             {"configured": False},
         )
 
@@ -243,11 +235,9 @@ def _storage_snapshot() -> tuple[dict, dict, dict]:
     except Exception:  # noqa: BLE001
         return (
             {"ok": False, "configured": True, "detail": "unreachable"},
-            {"configured": False, "size": 0, "overdue": 0},
             {"configured": True, "available": False},
         )
 
-    queue = {"configured": False, "size": 0, "overdue": 0}
     metrics_status = (
         {"configured": True, "available": True, **metrics}
         if isinstance(metrics, dict)
@@ -259,6 +249,5 @@ def _storage_snapshot() -> tuple[dict, dict, dict]:
             "configured": True,
             "detail": "ping" if ping else "unreachable",
         },
-        queue,
         metrics_status,
     )

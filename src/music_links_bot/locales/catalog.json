@@ -251,10 +251,6 @@
     "ru": "Текст не помещается целиком. Сократи его или выбери «🎨 Вид → С историей».",
     "en": "The text does not fit. Shorten it or choose “🎨 Look → With story”."
   },
-  "ed_last_template_applied": {
-    "en": "Previous format restored",
-    "ru": "Прошлый формат восстановлен"
-  },
   "ed_open_publication": {
     "en": "🔗 Open post",
     "ru": "🔗 Открыть пост"
@@ -350,42 +346,6 @@
   "ed_tags_saved": {
     "ru": "✓ Теги сохранены",
     "en": "✓ Tags saved"
-  },
-  "ed_template_applied": {
-    "en": "Template applied",
-    "ru": "Шаблон применён"
-  },
-  "ed_template_deleted": {
-    "en": "✓ Template deleted",
-    "ru": "✓ Шаблон удалён"
-  },
-  "ed_template_delete": {
-    "en": "🗑 Delete",
-    "ru": "🗑 Удалить"
-  },
-  "ed_template_prompt": {
-    "en": "<b>Template name</b>\nFor example: <code>Album of the week</code> or <code>Minimal</code>.",
-    "ru": "<b>Название шаблона</b>\nНапример: <code>Альбом недели</code> или <code>Минимал</code>."
-  },
-  "ed_template_save": {
-    "ru": "💾 Сохранить как шаблон",
-    "en": "💾 Save as template"
-  },
-  "ed_template_saved": {
-    "en": "✓ Template saved",
-    "ru": "✓ Шаблон сохранён"
-  },
-  "ed_template_unnamed": {
-    "en": "Untitled",
-    "ru": "Без названия"
-  },
-  "ed_templates": {
-    "en": "📋 Templates",
-    "ru": "📋 Шаблоны"
-  },
-  "ed_templates_title": {
-    "ru": "<b>📋 Шаблоны</b>\nСохрани оформление этого поста или примени сохранённое. Прошлое оформление применяется к новым постам само.",
-    "en": "<b>📋 Templates</b>\nSave this post's layout or apply a saved one. Your last layout is applied to new posts automatically."
   },
   "ed_text_off": {
     "en": "✏️ Own text · none",
@@ -787,30 +747,6 @@
     "en": "🔄 Check all links again",
     "ru": "🔄 Проверить все ссылки"
   },
-  "schedule_custom": {
-    "en": "✍️ Custom time",
-    "ru": "✍️ Своё время"
-  },
-  "schedule_done": {
-    "en": "Scheduled: {date}",
-    "ru": "Запланировано: {date}"
-  },
-  "schedule_evening": {
-    "en": "Today at 20:00",
-    "ru": "Сегодня в 20:00"
-  },
-  "schedule_invalid": {
-    "en": "Couldn't read that time. Try <code>21:00</code>, <code>tomorrow 18:30</code>, <code>fri 21:00</code> or <code>in 2 hours</code>.",
-    "ru": "Не получилось прочитать время. Попробуй так: <code>21:00</code>, <code>завтра 18:30</code>, <code>пт 21:00</code> или <code>через 2 часа</code>."
-  },
-  "schedule_prompt": {
-    "en": "<b>When to publish?</b>\nType, for example: <code>21:00</code>, <code>tomorrow 18:30</code>, <code>fri 21:00</code>, <code>15.08 19:30</code> or <code>in 2 hours</code>.",
-    "ru": "<b>Когда опубликовать?</b>\nНапиши, например: <code>21:00</code>, <code>завтра 18:30</code>, <code>пт 21:00</code>, <code>15.08 19:30</code> или <code>через 2 часа</code>."
-  },
-  "schedule_title": {
-    "ru": "<b>🕒 Когда опубликовать?</b>",
-    "en": "<b>🕒 When to publish?</b>"
-  },
   "search_change": {
     "en": "✏️ Change query",
     "ru": "✏️ Изменить запрос"
@@ -923,10 +859,6 @@
     "ru": "<b>✏️ Текст</b>\nСвой текст над релизом и теги.",
     "en": "<b>✏️ Text</b>\nYour own text above the release, and tags."
   },
-  "ed_tools_title": {
-    "ru": "<b>⋯ Ещё</b>\nШаблоны оформления и редкие действия с постом.",
-    "en": "<b>⋯ More</b>\nLayout templates and rare post actions."
-  },
   "ed_back_card": {
     "ru": "← К посту",
     "en": "← Back to post"
@@ -1018,14 +950,6 @@
   "draft_queue_unknown": {
     "ru": "Статус очереди недоступен",
     "en": "Queue status unavailable"
-  },
-  "schedule_timezone": {
-    "ru": "🌍 Время по поясу: {zone}",
-    "en": "🌍 Times are in: {zone}"
-  },
-  "schedule_stale": {
-    "ru": "Это время уже недоступно. Открой планирование и выбери новое.",
-    "en": "This time is no longer available. Open scheduling and choose a new one."
   },
   "published_details": {
     "ru": "{target} · {date}",
@@ -1294,10 +1218,6 @@
   "posts_search": {
     "ru": "🔎 Поиск",
     "en": "🔎 Search"
-  },
-  "posts_search_prompt": {
-    "ru": "Что найти? Например: <code>Sleep</code>.",
-    "en": "What to find? For example: <code>Sleep</code>."
   },
   "posts_search_clear": {
     "ru": "✕ Сбросить",
