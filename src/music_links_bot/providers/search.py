@@ -360,7 +360,7 @@ class SearchClient:
 
         async def lookup(country: str) -> SearchCandidate | None:
             try:
-                async with asyncio.timeout(0.65 if include_tracks else 1.0):
+                async with asyncio.timeout(0.45 if include_tracks else 0.6):
                     return await self._apple_store_lookup(
                         item_id, country, include_tracks
                     )

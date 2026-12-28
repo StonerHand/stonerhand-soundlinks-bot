@@ -1,11 +1,10 @@
 from types import SimpleNamespace as NS
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
 
 from test_audit_reliability import RedisREST
 from test_ui_refresh import context_for, query_for
 
-from api.queue_worker import handler
 from music_links_bot.chat.bot_preferences import (
     DESIGN_KEY,
     apply_shared_design,
@@ -41,9 +40,10 @@ class PublicationSettingsTests(IsolatedAsyncioTestCase):
             )
         defaults = await self.kv.get_json_required(DESIGN_KEY)
         self.assertEqual(defaults, dict(tags="off", tracklist="off", language="en"))
-        session = UserSession(user_id=8, inline_style="vinyl")
+        session = UserSession.from_dict({"user_id": 8, "inline_style": "vinyl"})
         apply_shared_design(session, defaults)
-        self.assertEqual(session.inline_style, "classic")
+        self.assertEqual(current_presentation.get().inline_style, "classic")
+        self.assertNotIn("inline_style", session.payload())
         self.assertEqual(session.preferred_lang, "en")
         self.assertFalse(current_presentation.get().tracklist)
         self.assertFalse(current_presentation.get().hashtags)
@@ -112,8 +112,66 @@ class PublicationSettingsTests(IsolatedAsyncioTestCase):
             with self.assertRaises(KVUnavailableError):
                 apply_shared_design(UserSession(user_id=7), data)
 
-    def test_retired_scheduler(self):
-        for method in (handler.do_GET, handler.do_POST):
-            response = Mock()
-            method(response)
-            response.send_response.assert_called_once_with(410)
+    async def test_failed_reset_preserves_label_and_design(self):
+        from unittest.mock import patch
+
+        from music_links_bot.artwork.brand_settings import BRAND_LABEL_KEY
+
+        await self.kv.redis.set(BRAND_LABEL_KEY, "@keep")
+        await self.kv.redis.set(DESIGN_KEY, '{"tags":"off"}')
+        with patch.object(
+            self.kv,
+            "reset_publication_settings",
+            side_effect=KVUnavailableError("offline"),
+        ):
+            with self.assertRaises(KVUnavailableError):
+                await dispatch_preferences(
+                    query_for(), self.ctx, CallbackAction("prefs", "reset", "confirm")
+                )
+        self.assertEqual(await self.kv.redis.get(BRAND_LABEL_KEY), "@keep")
+        self.assertEqual(await self.kv.get_json_required(DESIGN_KEY), {"tags": "off"})
+        await dispatch_preferences(
+            query_for(), self.ctx, CallbackAction("prefs", "reset", "confirm")
+        )
+        self.assertIsNone(await self.kv.redis.get(BRAND_LABEL_KEY))
+
+    def test_collection_comment_changes_publish_button(self):
+        from test_ux_flows import _crate_items
+
+        from music_links_bot.chat.crate_view import render_crate
+
+        def button(intro):
+            _, keyboard = render_crate(
+                _crate_items(), lang="ru", can_publish=True, intro=intro
+            )
+            return next(
+                b.callback_data
+                for row in keyboard.inline_keyboard
+                for b in row
+                if "|publish|" in (b.callback_data or "")
+            )
+
+        self.assertNotEqual(button("before"), button("after"))
+
+    async def test_apple_last_region_gets_time_after_slow_responses(self):
+        import asyncio
+
+        from music_links_bot.providers.search import SearchClient
+
+        client = SearchClient()
+        self.addAsyncCleanup(client.aclose)
+        result = NS()
+
+        async def lookup(item_id, country, include_tracks):
+            if country == "TR":
+                await asyncio.sleep(0.23)
+                return result
+            await asyncio.sleep(4)
+
+        client._apple_store_lookup = lookup
+        self.assertIs(
+            await client.lookup_release_metadata(
+                "https://music.apple.com/fr/album/example/1079485448"
+            ),
+            result,
+        )

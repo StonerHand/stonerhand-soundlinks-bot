@@ -74,12 +74,10 @@ class PublicationService:
         *,
         notify_failure: bool = True,
     ) -> Message | bool | None:
-        from music_links_bot.core.release_preferences import current_presentation
+        from music_links_bot.core.constants import channel_target
 
-        target = (
-            current_presentation.get().channel
-            or self.context.application.bot_data.get("publish_chat_id")
-            or f"@{self.channel_username}"
+        target = channel_target(
+            self.context.application.bot_data, self.channel_username
         )
         return await self.deliver(
             draft,

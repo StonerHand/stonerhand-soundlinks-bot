@@ -107,6 +107,22 @@ class KVStore:
     async def delete(self, key: str) -> None:
         await self._command(["DEL", key])
 
+    async def reset_publication_settings(
+        self, key: str, label_key: str, defaults: dict
+    ) -> None:
+        result = await self._command_or_raise(
+            [
+                "EVAL",
+                "redis.call('set',KEYS[1],ARGV[1],'EX',315360000); redis.call('del',KEYS[2]); return 1",
+                "2",
+                key,
+                label_key,
+                json.dumps(defaults),
+            ]
+        )
+        if result != 1:
+            raise KVUnavailableError("Redis did not confirm settings reset")
+
     async def compare_set_required(
         self,
         key: str,

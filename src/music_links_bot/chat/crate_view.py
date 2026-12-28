@@ -16,6 +16,12 @@ from music_links_bot.tg.telegram_buttons import button
 Rows = list[list]
 
 
+def publication_revision(items, title, intro):
+    if not title and not intro:
+        return crate_revision(items)
+    return crate_revision([*items, {"title": title, "intro": intro}])
+
+
 def render_crate(
     items: list[dict],
     *,
@@ -26,6 +32,7 @@ def render_crate(
     title: str = "",
     share_query: str | None = None,
     can_publish: bool = False,
+    intro: str = "",
     screen: str = "main",
 ) -> tuple[str, InlineKeyboardMarkup]:
     """The collection: items, one clear main action, rare actions one tap away."""
@@ -80,6 +87,8 @@ def render_crate(
             cb,
             blocking=blocking,
             can_publish=can_publish,
+            title=title,
+            intro=intro,
             share_query=share_query,
         )
     )
@@ -193,6 +202,8 @@ def _main_action_rows(
     *,
     blocking: list[int],
     can_publish: bool,
+    title: str,
+    intro: str,
     share_query: str | None,
 ) -> Rows:
     """One primary action: fix the problem, publish, or share."""
@@ -225,7 +236,12 @@ def _main_action_rows(
     )
     if can_publish:
         publish = [
-            cb("crate_publish", "publish", crate_revision(items), style="primary")
+            cb(
+                "crate_publish",
+                "publish",
+                publication_revision(items, title, intro),
+                style="primary",
+            )
         ]
         return [publish, share] if share else [publish]
     return [share] if share else []

@@ -1635,10 +1635,6 @@
     "ru": "✍️ Подпись на обложке · {value}",
     "en": "✍️ Cover signature · {value}"
   },
-  "pref_quick_publish": {
-    "ru": "⚡ Быстрая публикация · {value}",
-    "en": "⚡ Quick publish · {value}"
-  },
   "pref_on": {
     "ru": "вкл",
     "en": "on"
@@ -1662,10 +1658,6 @@
   "pref_brand_label_saved": {
     "ru": "✅ Подпись на обложке: <b>{value}</b>. Новые посты выйдут с ней.",
     "en": "✅ Cover signature: <b>{value}</b>. New posts will use it."
-  },
-  "quick_published": {
-    "ru": "⚡ <b>Опубликовано сразу</b>\n\n<blockquote><b>{artist}</b> — {title}</blockquote>\nОшибся? «↩️ Отменить» работает 2 минуты.",
-    "en": "⚡ <b>Published right away</b>\n\n<blockquote><b>{artist}</b> — {title}</blockquote>\nMistake? “↩️ Undo” works for 2 minutes."
   },
   "channel_check_title": {
     "ru": "📣 <b>Проверка прав · {target}</b>\n",

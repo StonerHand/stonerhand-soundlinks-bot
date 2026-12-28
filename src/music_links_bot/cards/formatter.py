@@ -584,10 +584,6 @@ def format_collection_message(
         ]
     lines: list[str] = []
     composition = escape(collection_composition(tracks)) if len(tracks) > 1 else ""
-    shared_artist = None
-    # Like a single release: the name in bold, then what it is and how big.
-    #   🎶 The Growlers
-    #   Подборка · 8 треков
     label = "Collection" if resolve_lang(None) == "en" else "Подборка"
     # Only the bot's own titles ("Подборка · 3 релиза", "⚠️ Подборка · 3 из
     # 4") already carry a count; a user's "Лето 2025" still gets one.
@@ -596,29 +592,18 @@ def format_collection_message(
         char.isdigit() for char in core
     )
     generated = counted and str(title).startswith(("Подборка", "Collection"))
-    if shared_artist and (not title or generated):
-        lines.append(f"🎶 <b>{_display_text(shared_artist)}</b>")
-        details = _display_text(title) if title else f"{label} · {composition}"
-    else:
-        # A generated title ("Подборка · 3 релиза") splits into the label
-        # and a details line, like every other post.
-        name = _display_text(title) if title and not generated else ""
-        counted = counted and not generated
-        # "⚠️ Подборка · 3 из 4" already starts with its own icon.
-        icon = "" if title and not title.lstrip()[:1].isalnum() else "🎶 "
-        lines.append(f"{icon}<b>{name or label}</b>")
-        details = (
-            "" if counted else (f"{label} · {composition}" if name else composition)
-        )
+    # A generated title ("Подборка · 3 релиза") splits into the label
+    # and a details line, like every other post.
+    name = _display_text(title) if title and not generated else ""
+    counted = counted and not generated
+    # "⚠️ Подборка · 3 из 4" already starts with its own icon.
+    icon = "" if title and not title.lstrip()[:1].isalnum() else "🎶 "
+    lines.append(f"{icon}<b>{name or label}</b>")
+    details = "" if counted else (f"{label} · {composition}" if name else composition)
     if composition and details:
         lines.append(details)
     lines.append("")
-    title_named_artist = bool(shared_artist) and (not title or generated)
     active_section = ""
-    if shared_artist and not title_named_artist:
-        # The heading names something else: keep the artist above the list.
-        lines.append(f"<b>{_display_text(shared_artist)}</b>")
-    groups = [""] * len(tracks)
     for index, track in enumerate(tracks, start=1):
         section = (
             item_sections[index - 1].strip()
@@ -630,15 +615,6 @@ def format_collection_message(
                 lines.append("")
             lines.append(f"<b>{_display_text(section, 64)}</b>")
             active_section = section
-        group = groups[index - 1]
-        previous = groups[index - 2] if index > 1 else ""
-        if group and group != previous:
-            # Several releases in a row by one artist: name them once.
-            if lines and lines[-1]:
-                lines.append("")
-            lines.append(f"<b>{_display_text(group, MAX_COLLECTION_TEXT_LENGTH)}</b>")
-        elif previous and not group:
-            lines.append("")
         title_text = _display_text(
             compact_release_title(track.title),
             MAX_COLLECTION_TEXT_LENGTH,
@@ -646,21 +622,13 @@ def format_collection_message(
         number = _list_number(index)
         if presentation.collection_style == "gallery":
             lines.append(
-                f"{release_emoji(track)} {number} · {title_text}"
-                if shared_artist or group
-                else f"{release_emoji(track)} {number} · {title_text} — <i>{_display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)}</i>"
+                f"{release_emoji(track)} {number} · {title_text} — <i>{_display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)}</i>"
             )
         elif presentation.collection_style == "magazine":
             if index > 1:
                 lines.append("")
-            byline = (
-                ""
-                if shared_artist or group
-                else f"\n{_display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)}"
-            )
+            byline = f"\n{_display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)}"
             lines.append(f"{number} · <b>{title_text}</b>{byline}")
-        elif shared_artist or group:
-            lines.append(f"{number} · {title_text}")
         else:
             artist = _display_text(track.artist, MAX_COLLECTION_TEXT_LENGTH)
             lines.append(f"{number} · <b>{artist}</b> — {title_text}")
