@@ -10,7 +10,6 @@ from telegram.error import TelegramError
 from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import STATS_KV_KEY, channel_target
 from music_links_bot.publishing.chat_access import check_publish_access
-from music_links_bot.publishing.publish_queue import QueueStorageError, load_jobs
 from music_links_bot.state.bot_runtime import METRICS_KV_KEY
 from music_links_bot.state.stats import format_stats_message, load_stats
 
@@ -141,20 +140,6 @@ async def build_status_text(context) -> str:
             redis_ok = False
 
     access = await check_publish_access(context, target)
-    try:
-        jobs = await load_jobs(context)
-        queue_ok = True
-        queue_detail = None
-    except QueueStorageError:
-        jobs = []
-        queue_ok = False
-        queue_detail = "Redis недоступен"
-    overdue = sum(
-        int(job.get("publish_at") or 0) < int(time()) - 120
-        for job in jobs
-        if isinstance(job, dict)
-    )
-
     metrics = runtime.metrics_snapshot() if runtime is not None else {}
     if kv is not None:
         persisted = await kv.get_json(METRICS_KV_KEY)
@@ -167,11 +152,6 @@ async def build_status_text(context) -> str:
         _line("Telegram webhook", webhook_ok, webhook_detail),
         _line("Redis", redis_ok, "подключён" if kv is not None else "не подключён"),
         _line("Публикация в канал", access.allowed, access.detail),
-        _line(
-            "Очередь",
-            queue_ok and overdue == 0,
-            queue_detail or f"{len(jobs)} задач, просрочено: {overdue}",
-        ),
     ]
 
     if metrics:

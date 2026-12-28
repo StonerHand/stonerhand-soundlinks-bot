@@ -321,32 +321,6 @@ def test_only_the_owner_can_publish_a_collection():
     assert query.answers[-1][1].get("show_alert") is True
 
 
-def test_settings_are_one_level_and_owner_rows_only_for_the_owner():
-    from music_links_bot.chat.bot_preferences import preferences_view
-    from music_links_bot.state.bot_runtime import UserSession
-
-    session = UserSession(user_id=7, quick_publish=True)
-    _, guest = preferences_view(session, lang="ru")
-    guest_labels = [b.text for row in guest.inline_keyboard for b in row]
-    assert guest_labels[:4] == [
-        "🌐 Язык · Как в Telegram",
-        "🎨 Вид новых постов · Как в прошлый раз",
-        "# Теги · Как в прошлый раз",
-        "🎶 Подборки · Авто",
-    ]
-    assert not any("Подпись" in label for label in guest_labels)
-
-    _, owner = preferences_view(session, lang="ru", is_admin=True)
-    owner_labels = [b.text for row in owner.inline_keyboard for b in row]
-    assert "⚡ Быстрая публикация · вкл" in owner_labels
-    assert any(label.startswith("✍️ Подпись на обложке · ") for label in owner_labels)
-    # The retired "compact" look is never offered again.
-    _, look = preferences_view(session, lang="ru", section="appearance")
-    assert "Компактно" not in " ".join(
-        b.text for row in look.inline_keyboard for b in row
-    )
-
-
 def test_owner_cover_label_travels_signed_to_the_image_function():
     import os
     from unittest.mock import patch

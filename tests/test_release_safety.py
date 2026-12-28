@@ -70,11 +70,11 @@ class ReleaseSafetyTests(unittest.TestCase):
         ):
             redis, queue, _ = _storage_snapshot()
         self.assertTrue(redis["ok"])
-        self.assertFalse(queue["worker_stale"])
+        self.assertFalse(queue["configured"])
         store.aclose.assert_awaited_once()
         store.ping.assert_awaited_once()
 
-    def test_corrupt_queue_is_not_reported_as_empty_and_healthy(self):
+    def test_retired_queue_is_never_read(self):
         store = SimpleNamespace(
             ping=AsyncMock(return_value=True),
             get_json_required=AsyncMock(return_value={"not": "a queue"}),
@@ -85,7 +85,8 @@ class ReleaseSafetyTests(unittest.TestCase):
             "music_links_bot.state.kvstore.KVStore.from_env", return_value=store
         ):
             redis, _, _ = _storage_snapshot()
-        self.assertFalse(redis["ok"])
+        self.assertTrue(redis["ok"])
+        store.get_json_required.assert_not_awaited()
 
     def test_ambiguous_delivery_requires_attention_even_without_overdue_jobs(self):
         checks = {"telegram": {"ok": True}, "webhook": {"ok": True}}

@@ -35,9 +35,8 @@ def test_one_provider_goes_under_the_blue_hub() -> None:
         release_page_url="https://song.link/s/1",
     )
 
-    assert _texts(keyboard) == [["🎧 Слушать трек"], ["🟢 Spotify"]]
-    (hub,), (spotify,) = keyboard.inline_keyboard
-    assert hub.style == "primary" and spotify.style is None
+    assert _texts(keyboard) == [["🎧 Слушать трек"]]
+    assert keyboard.inline_keyboard[0][0].style == "primary"
 
 
 def test_three_providers_keep_their_own_row_under_the_hub() -> None:
@@ -52,7 +51,7 @@ def test_three_providers_keep_their_own_row_under_the_hub() -> None:
     )
 
     assert _texts(keyboard)[0] == ["🎧 Слушать трек"]
-    assert len(_texts(keyboard)[1]) == 3
+    assert len(_texts(keyboard)) == 1
 
 
 def test_numbers_only_layout_is_a_balanced_keypad() -> None:
@@ -80,7 +79,7 @@ def test_default_collection_buttons_keep_titles() -> None:
     with presentation_context():
         keyboard = _build_collection_keyboard(_tracks(2))
 
-    assert _texts(keyboard) == [["01 · Song 1"], ["02 · Song 2"]]
+    assert _texts(keyboard) == [["01 · Artist — Song 1"], ["02 · Artist — Song 2"]]
 
 
 def test_video_buttons_keep_only_the_song_name() -> None:

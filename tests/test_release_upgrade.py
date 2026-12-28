@@ -36,7 +36,6 @@ from music_links_bot.chat.bot_inline import (
 from music_links_bot.chat.bot_preferences import (
     LocalizedApplication,
     apply_preferences,
-    dispatch_preferences,
 )
 from music_links_bot.core.draft_model import new_track_draft, normalize_track_draft
 from music_links_bot.core.metadata_cleaning import positive_track_count
@@ -59,13 +58,12 @@ from music_links_bot.lookup.lookup_models import LookupBundle, SourceStatus
 from music_links_bot.providers.search import _extract_matching_genre
 from music_links_bot.providers.spotify import parse_spotify_page
 from music_links_bot.providers.track_merge import coalesce_equivalent_tracks
-from music_links_bot.publishing.publication_view import build_publication_view
 from music_links_bot.publishing.rich_publications import (
     build_rich_collection_html,
     build_rich_inline_card_html,
 )
 from music_links_bot.state.bot_crate import save_crate, save_crate_title
-from music_links_bot.state.bot_runtime import BotRuntime, CallbackAction, UserSession
+from music_links_bot.state.bot_runtime import BotRuntime, UserSession
 from music_links_bot.state.bot_storage import load_draft, store_draft
 
 
@@ -190,7 +188,7 @@ def test_meaningful_versions_are_preserved_in_text_and_buttons(title):
         # The post text keeps the whole version; the button starts the same.
         assert title in format_collection_message(releases)
         label = _build_collection_keyboard(releases).inline_keyboard[0][0].text
-        assert title.startswith(label.removeprefix("01 · ").removesuffix("…"))
+        assert title.startswith(label.removeprefix("01 · Artist — ").removesuffix("…"))
 
 
 @pytest.mark.parametrize("layout,rows", [("column", 12), ("auto", 12), ("compact", 6)])
@@ -204,8 +202,13 @@ def test_twelve_item_layouts_preserve_order_and_destinations(layout, rows):
     assert len(buttons) == 12
     assert [button.url for button in buttons] == [item.page_url for item in tracks]
     for index, button in enumerate(buttons, start=1):
-        assert button.text == f"{index:02} · Song {index}"
-        assert f"<code>{index:02}</code> · Song {index}" in text
+        assert (
+            button.text
+            == f"{index:02} · "
+            + ("Artist — " if layout != "compact" else "")
+            + f"Song {index}"
+        )
+        assert f"<code>{index:02}</code> · <b>Artist</b> — Song {index}" in text
 
 
 def test_long_labels_get_full_width_and_single_primary_action_is_deduplicated():
@@ -229,13 +232,9 @@ def test_long_labels_get_full_width_and_single_primary_action_is_deduplicated():
         platform_selection=["spotify", "appleMusic"],
     )
     buttons = [button for row in keyboard.inline_keyboard for button in row]
-    assert [button.text for button in buttons] == [
-        "🎧 Слушать трек",
-        "🟢 Spotify",
-        "🍎 Apple Music",
-    ]
+    assert [button.text for button in buttons] == ["🎧 Слушать трек"]
     assert sum(button.style == "primary" for button in buttons) == 1
-    assert len({button.url for button in buttons}) == 3
+    assert len({button.url for button in buttons}) == 1
 
 
 def test_maximal_notes_keep_all_ten_entries_within_telegram_limit():
@@ -411,61 +410,6 @@ class ReleaseSettingsTests(unittest.IsolatedAsyncioTestCase):
         )
         assert result.reply_markup is not None
 
-    async def test_settings_and_release_corrections_survive_restart_and_queue_snapshot(
-        self,
-    ):
-        kv = MemoryKV()
-        runtime = BotRuntime(kv)
-        context = context_for(runtime, kv_store=kv)
-        query = query_for()
-        item = track(1, genre="Metal")
-        with presentation_context():
-            for action, value in (
-                ("layout", "compact"),
-                ("grouping", "album"),
-                ("artwork", "clean"),
-            ):
-                await dispatch_preferences(
-                    query, context, CallbackAction("prefs", action, value)
-                )
-            await store_draft(
-                context, "card", new_track_draft(item, chat_id=7, lang="ru")
-            )
-            await _handle_editor_action(query, context, tag_code("#metal"), "card")
-            await _handle_editor_action(query, context, "hp", "card")
-            saved_draft = await load_draft(context, "card")
-            assert saved_draft["custom_tags"] == ["#stonerhand", "#track"]
-        saved = await BotRuntime(kv).get_session(7)
-        assert (
-            saved.collection_layout,
-            saved.collection_grouping,
-            saved.default_artwork,
-        ) == ("compact", "album", "clean")
-        new_draft = new_track_draft(item, chat_id=7, lang="ru")
-        apply_preferences(new_draft, saved)
-        assert (
-            new_draft["custom_tags"] == ["#stonerhand", "#track"]
-            and new_draft["as_photo"]
-        )
-        view = build_publication_view(
-            saved_draft, item, context=context, include_channel_button=False
-        )
-        assert "#metal" not in view.text
-        other = new_track_draft(track(2, genre="Metal"), chat_id=7, lang="ru")
-        apply_preferences(other, saved)
-        assert "custom_tags" not in other
-        assert not (await BotRuntime(kv).get_session(8)).release_tags
-        with presentation_context(preferences_from_session(saved)):
-            await _handle_editor_action(query, context, "hr", "card")
-            restored = await load_draft(context, "card")
-            assert (
-                "#metal"
-                in build_publication_view(
-                    restored, item, context=context, include_channel_button=False
-                ).text
-            )
-            assert not (await runtime.get_session(7)).release_tags
-
     async def test_forged_overflow_and_foreign_tag_callbacks_do_not_modify_card(self):
         runtime = BotRuntime()
         context = context_for(runtime)
@@ -535,7 +479,10 @@ class ReleaseSettingsTests(unittest.IsolatedAsyncioTestCase):
         assert not saved.pending_input
         with presentation_context(preferences_from_session(saved)):
             text = format_collection_message([second, first])
-        assert "<code>02</code> · Song 1\n   <i>↳ Моя заметка &lt;live&gt;</i>" in text
+        assert (
+            "<code>02</code> · <b>Artist</b> — Song 1\n   <i>↳ Моя заметка &lt;live&gt;</i>"
+            in text
+        )
 
     async def test_concurrent_updates_isolate_presentation_and_restore_context_on_error(
         self,
@@ -579,5 +526,5 @@ class ReleaseSettingsTests(unittest.IsolatedAsyncioTestCase):
                 return_exceptions=True,
             )
             assert isinstance(results[0], ValueError)
-            assert values == {7: "compact", 8: "auto"}
+            assert values == {7: "column", 8: "column"}
             assert current_presentation.get().layout == "auto"

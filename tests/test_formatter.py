@@ -223,10 +223,10 @@ class FormatterTests(unittest.TestCase):
 
         message = format_collection_message(tracks)
 
-        self.assertIn("<b>Kokomo</b>\n", message)
-        self.assertIn("<code>01</code> · A Torinói Ló", message)
-        self.assertIn("<code>02</code> · The Lonesome Foghorn Blows", message)
-        self.assertEqual(message.count("<b>Kokomo</b>"), 1)
+        self.assertIn("<code>01</code> · <b>Kokomo</b> — A Torinói Ló", message)
+        self.assertIn(
+            "<code>02</code> · <b>Kokomo</b> — The Lonesome Foghorn Blows", message
+        )
 
     def test_collection_keeps_release_count_and_preserves_remaster_suffixes(
         self,
@@ -242,13 +242,8 @@ class FormatterTests(unittest.TestCase):
 
         message = format_collection_message(tracks, title="Подборка · 2 релиза")
 
-        # One artist goes into the heading; the generated title (which already
-        # carries the count) becomes the details line.
-        self.assertIn("🎶 <b>Blur</b>\nПодборка · 2 релиза\n\n", message)
-        self.assertIn(
-            "<code>01</code> · There&#x27;s No Other Way - 2012 Remaster\n<code>02</code> · Fool (Remastered 2012)",
-            message,
-        )
+        self.assertIn("🎶 <b>Подборка</b>\n2 трека", message)
+        self.assertIn("<code>02</code> · <b>Blur</b> — Fool (Remastered 2012)", message)
         self.assertIn("Remaster", message)
         self.assertNotIn("🎧", message)
 
@@ -498,22 +493,6 @@ class FormatterTests(unittest.TestCase):
 
 
 class ArtistRunTests(unittest.TestCase):
-    def test_runs_that_cover_the_whole_list_get_artist_headings(self) -> None:
-        tracks = [
-            TrackMatch(artist="MSI", title="Pay For It", links={}),
-            TrackMatch(artist="MSI", title="1989", links={}),
-            TrackMatch(artist="Kyuss", title="Green Machine", links={}),
-            TrackMatch(artist="Kyuss", title="Gardenia", links={}),
-        ]
-
-        message = format_collection_message(tracks, include_hashtags=False)
-
-        self.assertIn(
-            "<b>MSI</b>\n<code>01</code> · Pay For It\n<code>02</code> · 1989\n\n"
-            "<b>Kyuss</b>\n<code>03</code> · Green Machine\n<code>04</code> · Gardenia",
-            message,
-        )
-
     def test_partial_runs_keep_one_flat_style(self) -> None:
         tracks = [
             TrackMatch(artist="NONCONS", title="Dance", links={}),

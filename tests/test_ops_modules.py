@@ -92,15 +92,13 @@ class StatusTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<code>5</code>", reply)
 
     async def test_status_summarises_every_subsystem_safely(self) -> None:
-        jobs = [{"publish_at": 1}, {"publish_at": 9_999_999_999}]
-        with patch.object(bot_admin, "load_jobs", new=AsyncMock(return_value=jobs)):
-            text = await bot_admin.build_status_text(
-                _context(last_failure={"type": "<Boom>"})
-            )
+        text = await bot_admin.build_status_text(
+            _context(last_failure={"type": "<Boom>"})
+        )
 
         self.assertIn("✅ <b>Telegram webhook</b> · очередь обновлений: 2", text)
         self.assertIn("✅ <b>Redis</b>", text)
-        self.assertIn("⚠️ <b>Очередь</b> · 2 задач, просрочено: 1", text)
+        self.assertNotIn("<b>Очередь</b>", text)
         self.assertIn("Запросы: <code>12</code>", text)
         self.assertIn("⚠️ songlink&lt;x&gt;", text)
         self.assertIn("<code>&lt;Boom&gt;</code>", text)
@@ -113,8 +111,7 @@ class StatusTests(unittest.IsolatedAsyncioTestCase):
             "where": "lookup_transport.py:286 _flood_safe",
             "detail": "Flood control <exceeded>",
         }
-        with patch.object(bot_admin, "load_jobs", new=AsyncMock(return_value=[])):
-            text = await bot_admin.build_status_text(_context(last_failure=failure))
+        text = await bot_admin.build_status_text(_context(last_failure=failure))
 
         self.assertIn(
             "<b>Последняя ошибка</b>\n<code>RetryAfter</code>\n<code>sendMessage</code>\n"
@@ -126,17 +123,12 @@ class StatusTests(unittest.IsolatedAsyncioTestCase):
     async def test_status_reports_a_broken_queue_and_webhook(self) -> None:
         context = _context(kv_store=_KV(set_ok=False))
         context.bot.get_webhook_info.return_value.last_error_message = "Bad Gateway"
-        with patch.object(
-            bot_admin,
-            "load_jobs",
-            new=AsyncMock(side_effect=bot_admin.QueueStorageError("down")),
-        ):
-            text = await bot_admin.build_status_text(context)
+        text = await bot_admin.build_status_text(context)
 
         self.assertIn("⚠️ <b>Telegram webhook</b>", text)
         self.assertIn("ошибка: Bad Gateway", text)
         self.assertIn("⚠️ <b>Redis</b>", text)
-        self.assertIn("Redis недоступен", text)
+        self.assertNotIn("<b>Очередь</b>", text)
 
     async def test_private_stats_add_runtime_and_providers(self) -> None:
         text = await bot_admin.stats_text(_context(), include_private=True)

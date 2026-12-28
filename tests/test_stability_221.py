@@ -7,53 +7,15 @@ import pytest
 from music_links_bot.chat.bot_ui import _crate_button
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.lookup import track_lookup
-from music_links_bot.publishing import publish_queue as queue
 from music_links_bot.state import bot_storage
 from music_links_bot.state.kvstore import KVUnavailableError
-from tests.test_publish_queue import make_context, make_draft
+from tests.test_publish_queue import make_context
 
 APPLE = "https://music.apple.com/tr/album/my-love-is-cool-deluxe-edition/1079485448"
 
 
 def test_full_crate_count():
     assert _crate_button("ru", 12).text.endswith("12")
-
-
-def test_queue_edits_and_unknown_status():
-    async def run():
-        ctx = make_context()
-        draft = dict(make_draft(), editor_draft_id="abc", prefix="first")
-        job = await queue.add_job(ctx, draft, 100)
-        changed = await queue.add_job(ctx, dict(draft, prefix="second"), 100)
-        assert changed["id"] == job["id"]
-        assert [j["draft"]["prefix"] for j in await queue.load_jobs(ctx)] == ["second"]
-        await queue.save_jobs(ctx, [dict(changed, status="new_status")])
-        assert not await queue._claim_due_jobs(ctx, now=200, owner="worker")
-        with pytest.raises(queue.QueueBusyError):
-            await queue.add_job(ctx, draft, 100)
-        assert (
-            queue._normalize_job({"id": "legacy", "publish_at": 100})["status"]
-            == queue.JOB_PENDING
-        )
-
-    asyncio.run(run())
-
-
-def test_queue_skips_empty_writes():
-    async def run():
-        ctx = make_context()
-        kv = NS(
-            set_required=AsyncMock(return_value=True),
-            get_json_required=AsyncMock(return_value=[]),
-            set_json_required=AsyncMock(),
-            delete_if_value=AsyncMock(),
-        )
-        ctx.application.bot_data["kv_store"] = kv
-        await queue._recover_uncertain_jobs(ctx, now=50)
-        await queue._claim_due_jobs(ctx, now=50, owner="worker")
-        kv.set_json_required.assert_not_awaited()
-
-    asyncio.run(run())
 
 
 def test_failed_storage_does_not_issue_buttons():
@@ -281,17 +243,6 @@ def test_skip_alternate_hubs_when_priority_services_present():
     )
     asyncio.run(hubs.choose(track, None))
     assert hubs.read.await_count == 1
-
-
-def test_worker_stops_claiming_after_budget(monkeypatch):
-    async def run():
-        ctx = make_context()
-        await queue.add_job(ctx, make_draft(), 10)
-        monkeypatch.setattr(queue, "time", NS(monotonic=iter([0, 13]).__next__))
-        assert await queue.process_due_jobs(ctx, now=100) == 0
-        assert (await queue.load_jobs(ctx))[0]["status"] == queue.JOB_PENDING
-
-    asyncio.run(run())
 
 
 @pytest.mark.parametrize("count", range(1, 14))

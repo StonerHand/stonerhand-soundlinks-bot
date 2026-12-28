@@ -25,6 +25,9 @@ def card_style(value: object) -> str:
 
 @dataclass(frozen=True, slots=True)
 class PresentationPreferences:
+    hashtags: bool = True
+    tracklist: bool = True
+    channel: str = ""
     post_style: str = "classic"
     inline_style: str = "classic"
     listen_mode: str = "link"
@@ -83,14 +86,10 @@ def normalize_annotations(value: object) -> dict[str, dict[str, str]]:
 
 def preferences_from_session(session) -> PresentationPreferences:
     return PresentationPreferences(
-        post_style=getattr(session, "post_style", "classic"),
-        inline_style=getattr(session, "inline_style", "classic"),
-        listen_mode=getattr(session, "listen_mode", "link"),
-        collection_style=getattr(session, "collection_style", "classic"),
-        layout=getattr(session, "collection_layout", "column"),
-        grouping=getattr(session, "collection_grouping", "none"),
-        artwork=getattr(session, "default_artwork", "clean"),
-        tags=normalize_release_tags(getattr(session, "release_tags", {})),
+        layout="column",
+        hashtags=session.default_hashtags != "off",
+        tracklist=current_presentation.get().tracklist,
+        channel=current_presentation.get().channel,
         annotations=normalize_annotations(
             getattr(session, "collection_annotations", {})
         ),

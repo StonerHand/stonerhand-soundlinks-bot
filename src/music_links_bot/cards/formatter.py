@@ -32,7 +32,6 @@ from music_links_bot.core.release_preferences import (
 from music_links_bot.core.release_presentation import (
     compact_release_title,
     release_emoji,
-    shared_collection_artist,
 )
 from music_links_bot.core.text_utils import genre_hashtags as _genre_hashtags
 from music_links_bot.tg.telegram_text import fit_telegram_html, telegram_text_length
@@ -156,7 +155,7 @@ def format_track_message(
         include_hashtags=include_hashtags,
     )
 
-    if track.track_titles:
+    if track.track_titles and current_presentation.get().tracklist:
         from music_links_bot.cards.publication_budget import visible_length
 
         listing = "\n".join(numbered_titles(track))
@@ -585,11 +584,7 @@ def format_collection_message(
         ]
     lines: list[str] = []
     composition = escape(collection_composition(tracks)) if len(tracks) > 1 else ""
-    shared_artist = (
-        shared_collection_artist(tracks)
-        if not any(section.strip() for section in (item_sections or []))
-        else None
-    )
+    shared_artist = None
     # Like a single release: the name in bold, then what it is and how big.
     #   🎶 The Growlers
     #   Подборка · 8 треков
@@ -623,16 +618,7 @@ def format_collection_message(
     if shared_artist and not title_named_artist:
         # The heading names something else: keep the artist above the list.
         lines.append(f"<b>{_display_text(shared_artist)}</b>")
-    groups = (
-        _artist_runs(tracks)
-        if not shared_artist
-        and not any(section.strip() for section in (item_sections or []))
-        else [""] * len(tracks)
-    )
-    # Group only when every item sits in a run; a half-grouped list reads as
-    # two different styles ("NONCONS / 01 · Dance" next to "03 · The Growlers — …").
-    if not all(groups):
-        groups = [""] * len(tracks)
+    groups = [""] * len(tracks)
     for index, track in enumerate(tracks, start=1):
         section = (
             item_sections[index - 1].strip()
@@ -703,21 +689,6 @@ def format_collection_message(
     return text
 
 
-def _artist_runs(tracks: list[TrackMatch]) -> list[str]:
-    """The artist of each item that sits in a run of 2+ by that artist, else ""."""
-    keys = [" ".join(track.artist.split()).casefold() for track in tracks]
-    runs = [""] * len(tracks)
-    start = 0
-    while start < len(tracks):
-        end = start
-        while end + 1 < len(tracks) and keys[start] and keys[end + 1] == keys[start]:
-            end += 1
-        if end > start:
-            runs[start : end + 1] = [tracks[start].artist] * (end - start + 1)
-        start = end + 1
-    return runs
-
-
 def _fit_collection_message(value: str) -> str:
     """Shorten overlong lines proportionally; never drop numbered entries."""
     lines = value.split("\n")
@@ -777,7 +748,7 @@ def _display_text(value: str, max_length: int = MAX_METADATA_TEXT_LENGTH) -> str
 
 
 def _with_hashtags(lines: list[str], hashtags: str, *, include_hashtags: bool) -> str:
-    if include_hashtags and hashtags:
+    if include_hashtags and hashtags and current_presentation.get().hashtags:
         lines.extend(["", hashtags])
 
     return "\n".join(lines)

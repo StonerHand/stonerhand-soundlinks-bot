@@ -9,7 +9,7 @@ from telegram.error import TelegramError
 
 from music_links_bot.core.i18n import get_text
 from music_links_bot.lookup.bot_progress import progress_text
-from music_links_bot.tg.message_effects import CELEBRATE, celebrate
+from music_links_bot.tg.message_effects import celebrate
 from music_links_bot.tg.reactions import should_react
 
 
@@ -197,43 +197,6 @@ def test_a_stale_selection_still_shows_the_crate_hint() -> None:
     text, _ = render_crate(items, lang="ru", selected_index=5)
 
     assert text.endswith(get_text("ru", "crate_hint"))
-
-
-class ScheduledNoticeTests(unittest.IsolatedAsyncioTestCase):
-    def _draft(self, chat_id: int) -> dict:
-        return {
-            "chat_id": chat_id,
-            "lang": "en",
-            "item": {"artist": "Sleep", "title": "<Holy>"},
-        }
-
-    async def test_the_author_gets_a_link_to_the_scheduled_post(self) -> None:
-        from music_links_bot.publishing.publish_queue import _celebrate_job
-
-        send = AsyncMock()
-        context = SimpleNamespace(bot=SimpleNamespace(send_message=send))
-        delivered = SimpleNamespace(message_id=9, link=None)
-
-        await _celebrate_job(context, self._draft(7), delivered, "@stonerhand")
-
-        sent = send.await_args.kwargs
-        self.assertEqual(sent["message_effect_id"], CELEBRATE)
-        self.assertIn("Out on schedule", sent["text"])
-        self.assertIn("&lt;Holy&gt;", sent["text"])
-        url = sent["reply_markup"].inline_keyboard[0][0].url
-        self.assertEqual(url, "https://t.me/stonerhand/9")
-
-    async def test_group_drafts_and_failures_stay_quiet(self) -> None:
-        from music_links_bot.publishing.publish_queue import _celebrate_job
-
-        send = AsyncMock(side_effect=TelegramError("blocked"))
-        context = SimpleNamespace(bot=SimpleNamespace(send_message=send))
-
-        await _celebrate_job(context, self._draft(-100), True, "@stonerhand")
-        send.assert_not_awaited()
-        # A blocked bot or a network error never fails the published job.
-        await _celebrate_job(context, self._draft(7), True, "@stonerhand")
-        send.assert_awaited()
 
 
 class ProviderErrorTextTests(unittest.IsolatedAsyncioTestCase):

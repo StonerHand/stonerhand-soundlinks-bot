@@ -35,7 +35,6 @@ from music_links_bot.lookup.bot_progress import (
     adopt_progress_message as _adopt_progress_message,
 )
 from music_links_bot.lookup.input_routing import input_prompt_markup
-from music_links_bot.publishing.bot_queue import dispatch_queue_action
 from music_links_bot.state.bot_runtime import (
     CallbackAction,
     decode_callback,
@@ -174,7 +173,6 @@ async def bot_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "noop": _dispatch_noop_action,
         "progress": _dispatch_progress_action,
         "privacy": _dispatch_privacy_action,
-        "queue": dispatch_queue_action,
         "playlist": _dispatch_playlist_action,
     }
     handler = handlers.get(parsed.scope)

@@ -10,7 +10,6 @@ from telegram import (
     InlineKeyboardMarkup,
     Message,
 )
-from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
 from music_links_bot.artwork.branding import (
@@ -24,31 +23,17 @@ from music_links_bot.chat.bot_menu import (
 )
 from music_links_bot.chat.bot_ui import (
     build_delivery_success_keyboard as _build_delivery_success_keyboard,
-    build_duplicate_post_keyboard as _duplicate_post_keyboard,
 )
 from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import CHANNEL_USERNAME, channel_target
 from music_links_bot.core.i18n import get_text
-from music_links_bot.editor.bot_builder import (
-    MAX_SCHEDULE_DAYS,
-    schedule_timestamp,
-)
 from music_links_bot.editor.editor_screen import (
     EditorActionRequest,
     _edit_editor_message,
     _editor_success_text,
     _restore_editor_card,
 )
-from music_links_bot.editor.editor_view import (
-    render_track_draft as _render_track_draft,
-)
 from music_links_bot.publishing.publication_service import PublicationService
-from music_links_bot.publishing.publish_queue import (
-    QueueBusyError,
-    QueueFullError,
-    QueueStorageError,
-    add_job,
-)
 from music_links_bot.state.bot_crate import (
     add_to_crate,
     crate_contains_item,
@@ -60,7 +45,6 @@ from music_links_bot.state.bot_storage import (
     store_draft as _store_draft,
 )
 from music_links_bot.state.publication_state import (
-    find_posted_record as _find_posted_record,
     mark_posted as _schedule_mark_posted,
 )
 from music_links_bot.tg.telegram_buttons import (
@@ -70,70 +54,6 @@ from music_links_bot.tg.telegram_buttons import (
 LOGGER = logging.getLogger(__name__)
 
 
-async def _schedule_editor_draft(
-    query,
-    context,
-    action: str,
-    draft: dict,
-    *,
-    lang: str,
-    publish_at: int | None = None,
-    draft_id: str | None = None,
-) -> None:
-    if query.from_user is None:
-        await query.answer()
-        return
-    if not draft.get("can_publish") or not is_owner(context, query.from_user.id):
-        await query.answer(get_text(lang, "ed_admin_only"), show_alert=True)
-        return
-    timezone_name = str(
-        context.application.bot_data.get("timezone_name") or "Europe/Moscow"
-    )
-    if publish_at is None:
-        publish_at = schedule_timestamp(action, timezone_name=timezone_name)
-    if not time.time() < publish_at <= time.time() + MAX_SCHEDULE_DAYS * 86400:
-        await query.answer(get_text(lang, "schedule_stale"), show_alert=True)
-        return
-    try:
-        await add_job(context, dict(draft), publish_at)
-    except QueueFullError:
-        await query.answer(get_text(lang, "ed_queue_full"), show_alert=True)
-        return
-    except (QueueBusyError, QueueStorageError):
-        await query.answer(get_text(lang, "ed_queue_unavailable"), show_alert=True)
-        return
-    draft["scheduled_at"] = publish_at
-    if draft_id:
-        await _store_draft(context, draft_id, draft)
-    from music_links_bot.core.human_time import human_datetime, local_time_html
-
-    date = human_datetime(publish_at, timezone_name=timezone_name, lang=lang)
-    await query.answer(
-        get_text(lang, "schedule_done").format(date=date), show_alert=True
-    )
-    text, _ = _render_track_draft(draft, context, draft_id=None)
-    local = local_time_html(publish_at, timezone_name=timezone_name, lang=lang)
-    text = (
-        f"<b>{escape(get_text(lang, 'schedule_done')).format(date=local)}</b>\n\n{text}"
-    )
-    await _edit_editor_message(
-        query,
-        context,
-        draft,
-        text,
-        InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(
-                        get_text(lang, "queue_open"),
-                        callback_data=encode_callback("queue", "open"),
-                    )
-                ]
-            ]
-        ),
-    )
-
-
 async def _run_primary_editor_action(request: EditorActionRequest) -> None:
     if request.action == "c":
         await _add_editor_item_to_crate(request)
@@ -141,7 +61,9 @@ async def _run_primary_editor_action(request: EditorActionRequest) -> None:
     if request.action == "s":
         await _send_editor_post_to_user(request)
         return
-    if not is_owner(request.context, request.user_id):
+    if not request.draft.get("can_publish") or not is_owner(
+        request.context, request.user_id
+    ):
         await request.query.answer(
             get_text(request.lang, "ed_admin_only"),
             show_alert=True,
@@ -149,16 +71,8 @@ async def _run_primary_editor_action(request: EditorActionRequest) -> None:
         await _restore_editor_card(request)
         return
 
-    if request.action in {"r", "x"}:
-        request.draft["repeat_delivery"] = True
-    record = await _find_posted_record(request.context, request.track)
-    if request.action == "pc" and record:
-        await _show_duplicate_editor_post(request, record)
-        return
     published = await _publish_draft(request.context, request.draft)
     await _finish_editor_publish(request, published)
-    if request.action == "x" and record and published:
-        await _delete_duplicate_editor_post(request, record)
 
 
 async def _add_editor_item_to_crate(request: EditorActionRequest) -> None:
@@ -213,61 +127,6 @@ async def _send_editor_post_to_user(request: EditorActionRequest) -> None:
         if session.active_draft_id == request.draft_id:
             session.active_draft_id = ""
             await _runtime(request.context).save_session(session)
-
-
-async def _show_duplicate_editor_post(
-    request: EditorActionRequest,
-    record: dict,
-) -> None:
-    request.draft["duplicate_record"] = record
-    await _store_draft(request.context, request.draft_id, request.draft)
-    await request.query.answer(
-        get_text(request.lang, "ed_duplicate").replace(
-            "{date}", str(record.get("date") or "")
-        ),
-        show_alert=True,
-    )
-    text, _ = _render_track_draft(
-        request.draft,
-        request.context,
-        draft_id=None,
-    )
-    await _edit_editor_message(
-        request.query,
-        request.context,
-        request.draft,
-        text,
-        _duplicate_post_keyboard(
-            request.draft_id,
-            record,
-            lang=request.lang,
-        ),
-    )
-
-
-async def _delete_duplicate_editor_post(
-    request: EditorActionRequest,
-    record: dict,
-) -> bool:
-    message_id = record.get("message_id")
-    if not isinstance(message_id, int) or message_id <= 0:
-        await request.query.answer(
-            get_text(request.lang, "ed_publish_failed"),
-            show_alert=True,
-        )
-        return False
-    target = channel_target(request.context.application.bot_data)
-    try:
-        await request.context.bot.delete_message(
-            chat_id=target,
-            message_id=message_id,
-        )
-        return True
-    except TelegramError:
-        await request.query.message.reply_text(
-            get_text(request.lang, "old_post_not_removed")
-        )
-        return False
 
 
 async def _finish_editor_publish(request: EditorActionRequest, published) -> None:

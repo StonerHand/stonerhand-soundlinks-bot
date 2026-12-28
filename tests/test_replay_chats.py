@@ -35,5 +35,5 @@ def test_a_scenario_plays_on_the_full_app_and_leaves_no_trace(capsys):
 
     printed = capsys.readouterr().out
     assert "== start" in printed
-    assert "sendMessage" in printed and "[➕ Новый пост]" in printed
+    assert "sendMessage" in printed and "[🎶 Создать подборку]" in printed
     assert dict(os.environ) == before

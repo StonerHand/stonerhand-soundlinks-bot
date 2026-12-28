@@ -305,7 +305,7 @@ def _build_ui_contract() -> dict[str, object]:
                 active_draft_id="smoke",
                 active_draft_label="Sleep — Dopesmoker",
             ),
-            expected_primary="📝 Продолжить: Sleep — Dopesmoker",
+            expected_primary="🎶 Создать подборку",
         ),
         "home_en": _summarize_ui_keyboard(
             build_start_keyboard(
@@ -315,7 +315,7 @@ def _build_ui_contract() -> dict[str, object]:
                 active_draft_id="smoke",
                 active_draft_label="Sleep — Dopesmoker",
             ),
-            expected_primary="📝 Continue: Sleep — Dopesmoker",
+            expected_primary="🎶 Create collection",
         ),
         "first_run": _summarize_ui_keyboard(
             build_start_keyboard(
@@ -325,7 +325,7 @@ def _build_ui_contract() -> dict[str, object]:
                 show_tour=True,
                 first_visit=True,
             ),
-            expected_primary="➕ Новый пост",
+            expected_primary="🎶 Создать подборку",
         ),
         "error_change_query": _summarize_ui_keyboard(
             build_error_keyboard(

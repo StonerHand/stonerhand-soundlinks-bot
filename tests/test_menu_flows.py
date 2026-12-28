@@ -139,51 +139,5 @@ class MenuFlowTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.edits[-1][0], expected)
 
 
-class OwnerSummaryTests(unittest.IsolatedAsyncioTestCase):
-    async def test_summary_counts_this_week_and_open_drafts(self) -> None:
-        now = time.time()
-        drafts = [
-            {"published_at": now - 3600},
-            {"published_at": now - 30 * 86400},
-            {"item": {"title": "open draft"}},
-            {"scheduled_at": now + 3600},
-            {"deleted_at": now},
-        ]
-        session = SimpleNamespace(saved_draft_ids=["a", "b"], recent_draft_ids=["c"])
-        with patch(
-            "music_links_bot.state.bot_storage.load_drafts",
-            new=AsyncMock(return_value=drafts),
-        ):
-            text = await bot_menu.owner_summary(
-                SimpleNamespace(), session, queued=2, lang="ru"
-            )
-
-        self.assertIn("1 пост", text)
-        self.assertIn("2", text)
-        self.assertIn("1 черновик", text)
-
-    async def test_a_storage_failure_hides_the_summary(self) -> None:
-        session = SimpleNamespace(saved_draft_ids=["a"], recent_draft_ids=[])
-        with patch(
-            "music_links_bot.state.bot_storage.load_drafts",
-            new=AsyncMock(side_effect=RuntimeError("redis down")),
-        ):
-            text = await bot_menu.owner_summary(
-                SimpleNamespace(), session, queued=0, lang="ru"
-            )
-
-        self.assertEqual(text, "")
-
-    async def test_queue_count_is_zero_for_guests_and_outages(self) -> None:
-        from music_links_bot.publishing.publish_queue import QueueStorageError
-
-        self.assertEqual(await bot_menu.queue_count(SimpleNamespace(), False), 0)
-        with patch(
-            "music_links_bot.publishing.publish_queue.load_jobs",
-            new=AsyncMock(side_effect=QueueStorageError("down")),
-        ):
-            self.assertEqual(await bot_menu.queue_count(SimpleNamespace(), True), 0)
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -21,7 +21,6 @@ from music_links_bot.providers.public_release import (
     PublicReleaseError,
     PublicReleaseRegionUnavailable,
 )
-from music_links_bot.publishing.bot_queue import render_queue
 from music_links_bot.publishing.publication_service import PublicationService
 
 
@@ -167,36 +166,6 @@ class Release121AsyncTests(IsolatedAsyncioTestCase):
         await close_shared_clients()
         self.assertTrue(client.is_closed)
         self.assertIsNot(client, shared_client("branding"))
-
-    async def test_queue_explains_delay_and_uncertainty_without_silent_retry(self):
-        job = {
-            "id": "abc",
-            "publish_at": 2000,
-            "scheduled_for": 1000,
-            "status": "uncertain",
-            "attempts": 1,
-            "last_failure": "delivery_unknown",
-            "draft": {"item": asdict(track())},
-        }
-        context = SimpleNamespace(application=SimpleNamespace(bot_data={}))
-        with (
-            patch(
-                "music_links_bot.publishing.bot_queue.load_jobs",
-                new=AsyncMock(return_value=[job]),
-            ),
-            patch("music_links_bot.publishing.bot_queue.time.time", return_value=2200),
-        ):
-            text, keyboard = await render_queue(context, lang="ru")
-        self.assertIn("20 мин", text)
-        self.assertIn("проверь канал", text)
-        self.assertIn("1", text)
-        self.assertTrue(
-            any(
-                "retry" in (b.callback_data or "")
-                for row in keyboard.inline_keyboard
-                for b in row
-            )
-        )
 
 
 def test_collection_preflight_identifies_positions_without_mutation():

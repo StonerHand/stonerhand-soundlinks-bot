@@ -127,26 +127,6 @@ class PrimaryActionTests(_EditorCase):
         self.assertTrue(request.query.answer.await_args.kwargs.get("show_alert"))
         self.mocks["_restore_editor_card"].assert_awaited_once_with(request)
 
-    async def test_a_repeat_post_shows_the_duplicate_instead(self) -> None:
-        self._patch("_find_posted_record", AsyncMock(return_value={"id": 1}))
-        publish = self._patch("_publish_draft", AsyncMock())
-
-        await editor_delivery._run_primary_editor_action(self._request("pc"))
-
-        publish.assert_not_awaited()
-        self.mocks["_show_duplicate_editor_post"].assert_awaited_once()
-
-    async def test_replace_publishes_again_and_removes_the_old_post(self) -> None:
-        self._patch("_find_posted_record", AsyncMock(return_value={"id": 1}))
-        self._patch("_publish_draft", AsyncMock(return_value=SimpleNamespace()))
-        request = self._request("x")
-
-        await editor_delivery._run_primary_editor_action(request)
-
-        self.assertTrue(self.draft["repeat_delivery"])
-        self.mocks["_finish_editor_publish"].assert_awaited_once()
-        self.mocks["_delete_duplicate_editor_post"].assert_awaited_once()
-
     async def test_sending_to_yourself_marks_the_draft_sent(self) -> None:
         self._patch("_deliver_draft", AsyncMock(return_value=SimpleNamespace()))
         request = self._request("s", user_id=42)

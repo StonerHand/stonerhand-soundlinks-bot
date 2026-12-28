@@ -260,7 +260,7 @@ class SharingTests(unittest.TestCase):
         )
 
         self.assertTrue(card.text.startswith("<blockquote>Авторская подводка"))
-        self.assertIn("Подборка · 2 релиза", card.text)
+        self.assertIn("2 трека", card.text)
 
     def test_spotify_collection_is_compact_and_round_trips(self) -> None:
         urls = [

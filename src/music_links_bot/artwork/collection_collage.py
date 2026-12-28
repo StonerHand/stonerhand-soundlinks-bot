@@ -551,15 +551,8 @@ def _layout_boxes(count: int, size: int, gap: int) -> list[tuple[int, int, int, 
                 gap=gap,
             )
         ]
-    middle = size // 2
-    if count == 2:
-        return [(0, 0, middle - gap // 2, size), (middle + gap // 2, 0, size, size)]
-    if count == 3:
-        return [
-            (0, 0, middle - gap // 2, size),
-            (middle + gap // 2, 0, size, middle - gap // 2),
-            (middle + gap // 2, middle + gap // 2, size, size),
-        ]
+    if count in (2, 3):
+        return _grid_row_boxes(columns=count, top=0, bottom=size, size=size, gap=gap)
     raise ValueError("A collage needs at least two tiles")
 
 

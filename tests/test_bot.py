@@ -59,7 +59,6 @@ from music_links_bot.chat.bot_ui import (
     build_home_text as _build_home_text,
     build_onboarding_keyboard as _build_onboarding_keyboard,
     build_section_keyboard as _build_section_keyboard,
-    build_start_keyboard as _build_start_keyboard,
 )
 from music_links_bot.chat.crate_view import render_crate as _render_bot_crate
 from music_links_bot.core.config import Settings
@@ -501,70 +500,6 @@ class StartUpdateStub:
 
 
 class MenuLifecycleTests(unittest.IsolatedAsyncioTestCase):
-    async def test_first_visit_brand_art_is_sent_once_and_never_replaces_menu(
-        self,
-    ) -> None:
-        class AnimatedPrivateMessage(PrivateMessageStub):
-            def __init__(self) -> None:
-                super().__init__()
-                self.animations: list[tuple[bytes, str]] = []
-
-            async def reply_photo(self, *, photo, caption: str, **kwargs) -> None:
-                self.animations.append((photo, caption))
-                self.effects = getattr(self, "effects", []) + [
-                    kwargs.get("message_effect_id")
-                ]
-
-        message = AnimatedPrivateMessage()
-        update = StartUpdateStub(message)
-        context = ContextStub()
-
-        await start_command(update, context)
-        runtime = context.application.bot_data["runtime"]
-        with patch.object(runtime, "claim_intent", return_value=True):
-            await start_command(update, context)
-
-        session = await runtime.get_session(message.chat_id)
-        self.assertTrue(session.welcome_seen)
-        self.assertEqual(len(message.animations), 1)
-        self.assertTrue(message.animations[0][0].startswith(b"\x89PNG"))
-        self.assertIn("Твоя музыка", message.animations[0][1])
-        # The first hello arrives with Telegram's 🎉 effect.
-        self.assertEqual(message.effects, ["5046509860389126442"])
-        self.assertEqual(len(message.replies), 2)
-        first_keyboard = message.reply_kwargs[0]["reply_markup"].inline_keyboard
-        second_keyboard = message.reply_kwargs[1]["reply_markup"].inline_keyboard
-        self.assertEqual(first_keyboard[0][0].text, "➕ Новый пост")
-        self.assertEqual(
-            next(
-                button
-                for row in first_keyboard
-                for button in row
-                if button.text == "▶️ Попробовать на примере"
-            ).switch_inline_query_current_chat,
-            "Deftones — Rickets",
-        )
-        self.assertIn(
-            "▶️ Попробовать на примере",
-            [button.text for row in second_keyboard for button in row],
-        )
-
-    async def test_failed_first_visit_animation_can_retry_later(self) -> None:
-        class FailingAnimatedMessage(PrivateMessageStub):
-            async def reply_photo(self, **_kwargs) -> None:
-                raise TelegramError("temporary animation failure")
-
-        message = FailingAnimatedMessage()
-        context = ContextStub()
-
-        await start_command(StartUpdateStub(message), context)
-
-        session = await context.application.bot_data["runtime"].get_session(
-            message.chat_id
-        )
-        self.assertFalse(session.welcome_seen)
-        self.assertEqual(len(message.replies), 1)
-
     async def test_profile_sync_restores_standard_command_menu(self) -> None:
         application = type("ApplicationStub", (), {})()
         application.bot = type("BotStub", (), {})()
@@ -616,7 +551,7 @@ class MenuLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(message.replies), 1)
         self.assertEqual(context.bot.edited_messages, [])
         self.assertEqual(context.bot.deleted_messages, [])
-        self.assertIn("Музыка, которой хочется делиться", message.replies[-1])
+        self.assertIn("StonerHand", message.replies[-1])
 
     async def test_help_sends_visible_reply_and_keeps_the_old_menu(self) -> None:
         message = PrivateMessageStub()
@@ -683,26 +618,6 @@ class MenuLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(message.replies), 2)
         self.assertEqual(session.home_message_id, 1001)
 
-    async def test_start_forgets_an_expired_active_card(self) -> None:
-        message = PrivateMessageStub()
-        update = StartUpdateStub(message)
-        context = ContextStub()
-
-        await start_command(update, context)
-        runtime = context.application.bot_data["runtime"]
-        session = await runtime.get_session(message.chat_id)
-        session.active_draft_id = "missing-card"
-        await runtime.save_session(session)
-
-        with patch.object(runtime, "claim_intent", return_value=True):
-            await start_command(update, context)
-
-        session = await runtime.get_session(message.chat_id)
-        self.assertEqual(session.active_draft_id, "")
-        keyboard = message.reply_kwargs[-1]["reply_markup"]
-        labels = [button.text for row in keyboard.inline_keyboard for button in row]
-        self.assertNotIn("Продолжить карточку", labels)
-
 
 class BotKeyboardTests(unittest.TestCase):
     def test_every_supported_command_is_registered(self) -> None:
@@ -744,7 +659,7 @@ class BotKeyboardTests(unittest.TestCase):
 
     def test_profile_descriptions_are_current_and_fit_telegram_limits(self) -> None:
         self.assertIn("Несколько ссылок", BOT_DESCRIPTIONS[""])
-        self.assertIn("кнопками всех площадок", BOT_DESCRIPTIONS[""])
+        self.assertIn("кнопкой прослушивания", BOT_DESCRIPTIONS[""])
         self.assertIn("Подборки", BOT_SHORT_DESCRIPTIONS[""])
         self.assertTrue(all(len(value) <= 512 for value in BOT_DESCRIPTIONS.values()))
         self.assertTrue(
@@ -776,7 +691,6 @@ class BotKeyboardTests(unittest.TestCase):
             [
                 ("start", "🎧 Новый пост и меню"),
                 ("crate", "🎶 Моя подборка"),
-                ("settings", "⚙️ Язык, вид и подпись"),
                 ("channel", "📣 Проверить бота в канале"),
                 ("help", "❓ Как это работает"),
                 ("privacy", "🔐 Мои данные"),
@@ -831,8 +745,8 @@ class BotKeyboardTests(unittest.TestCase):
         self.assertEqual(
             [[button.text for button in row] for row in rows],
             [
-                ["01 · There's No Other Way - 2012 Remaster"],
-                ["02 · Fool - 2012 Remaster"],
+                ["01 · Blur — There's No Other Way - 2012 Remaster"],
+                ["02 · Blur — Fool - 2012 Remaster"],
             ],
         )
 
@@ -885,12 +799,7 @@ class BotKeyboardTests(unittest.TestCase):
 
         rows = keyboard.inline_keyboard
         self.assertEqual(rows[0][0].text, "🎧 Слушать трек")
-        # The three most used services share one row with short names.
-        self.assertEqual(
-            [button.text for button in rows[1]],
-            ["🟢 Spotify", "🍎 Apple", "🟠 SoundCloud"],
-        )
-        self.assertEqual([button.text for button in rows[2]], ["🟣 Deezer", "⚫ Tidal"])
+        self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][0].style, "primary")
         self.assertTrue(all(button.style is None for row in rows[1:] for button in row))
 
@@ -934,23 +843,6 @@ class BotKeyboardTests(unittest.TestCase):
         self.assertEqual(rows[0][0].text, "🎧 Слушать трек")
         self.assertEqual(rows[0][0].url, "https://song.link/i/456")
         self.assertEqual(rows[0][0].style, "primary")
-
-    def test_minimal_ui_mode_strips_platform_button_emoji(self) -> None:
-        keyboard = _build_link_keyboard(
-            {
-                "spotify": "https://open.spotify.com/track/1",
-                "appleMusic": "https://music.apple.com/song/1",
-            },
-            context=ContextStub(ui_mode="minimal"),
-            platform_selection=["spotify"],
-            include_channel_button=False,
-            release_page_url="https://song.link/transitions",
-        )
-
-        rows = keyboard.inline_keyboard
-        self.assertEqual(rows[0][0].text, "Слушать трек")
-        self.assertEqual(rows[1][0].text, "Spotify")
-        self.assertFalse(rows[0][0].api_kwargs)
 
     def test_editorial_ui_mode_uses_livelier_hub_copy(self) -> None:
         keyboard = _build_link_keyboard(
@@ -1230,71 +1122,6 @@ class BotKeyboardTests(unittest.TestCase):
             "v2|crate|undo",
         )
 
-    def test_home_keyboard_prioritizes_creation_and_reflects_state(self) -> None:
-        keyboard = _build_start_keyboard(
-            "StonerHandBot",
-            lang="ru",
-            crate_count=3,
-            is_admin=True,
-            queue_count=2,
-        )
-
-        rows = keyboard.inline_keyboard
-        # The bot already waits for a link: no permanent "new post" button.
-        self.assertEqual(
-            [[button.text for button in row] for row in rows],
-            [
-                ["🎶 Подборка · 3", "🕒 В очереди · 2"],
-                ["📚 Мои посты", "⚙️ Настройки"],
-            ],
-        )
-
-    def test_home_hides_an_empty_queue_and_greets_newcomers_with_creation(
-        self,
-    ) -> None:
-        returning = _build_start_keyboard("StonerHandBot", lang="ru", is_admin=True)
-        self.assertEqual(
-            [[button.text for button in row] for row in returning.inline_keyboard],
-            [["📚 Мои посты", "⚙️ Настройки"]],
-        )
-        newcomer = _build_start_keyboard(
-            "StonerHandBot",
-            lang="ru",
-            first_visit=True,
-            show_example=True,
-            show_tour=True,
-        )
-        rows = newcomer.inline_keyboard
-        self.assertEqual(rows[0][0].text, "➕ Новый пост")
-        self.assertEqual(rows[0][0].style, "primary")
-        self.assertEqual(rows[-1][0].text, "💡 Как это работает")
-
-    def test_home_keeps_new_search_primary_when_a_card_can_be_restored(self) -> None:
-        keyboard = _build_start_keyboard(
-            "StonerHandBot",
-            lang="ru",
-            active_draft_id="abc123",
-        )
-
-        rows = keyboard.inline_keyboard
-        # Returning with an unfinished post: continuing it is the main action.
-        self.assertEqual(rows[0][0].text, "Продолжить пост")
-        self.assertEqual(rows[0][0].style, "primary")
-
-    def test_home_text_is_personal_and_escapes_telegram_html(self) -> None:
-        text = _build_home_text(
-            lang="ru",
-            first_name="<Артём>",
-            crate_count=4,
-            is_admin=True,
-        )
-
-        self.assertIn("Привет, &lt;Артём&gt;", text)
-        self.assertNotIn("Подборка · 4/10", text)
-        self.assertIn("ссылку", text)
-        self.assertIn("<code>артист — трек</code>", text)
-        self.assertIn("подборка", text)
-
     def test_first_visit_home_explains_every_supported_input_shape(self) -> None:
         text = _build_home_text(
             lang="ru",
@@ -1302,11 +1129,11 @@ class BotKeyboardTests(unittest.TestCase):
             is_admin=True,
         )
 
-        self.assertIn("Музыка, которой хочется делиться", text)
+        self.assertIn("StonerHand", text)
         self.assertIn("ссылку", text)
-        self.assertIn("<code>артист — трек</code>", text)
-        self.assertIn("Несколько ссылок", text)
-        self.assertIn("Свой текст над ссылкой", text)
+        self.assertIn("артист — трек", text)
+        self.assertIn("несколько ссылок", text)
+        self.assertIn("свой текст над ссылками", text)
 
     def test_menu_text_uses_compact_html_headings(self) -> None:
         self.assertTrue(_menu_text("menu:start").startswith("🎧 <b>"))
@@ -1398,7 +1225,10 @@ class BotKeyboardTests(unittest.TestCase):
 
         # The post lists the full title; the button cuts a very long one.
         button_text = keyboard.inline_keyboard[0][0].text
-        self.assertEqual(button_text, "01 · A Very Long Artist Name For The Same Rea…")
+        self.assertEqual(
+            button_text,
+            "01 · A Very Long Artist Name For The Same Reason — A Very Lon…",
+        )
         self.assertEqual(len(keyboard.inline_keyboard[0]), 1)
 
     def test_spotify_episode_fallback_builds_podcast_match(self) -> None:
@@ -1466,7 +1296,7 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNotNone(result)
         self.assertEqual(result.title, "Youth Code — Transitions")
-        self.assertEqual(result.description, "Пост с кнопками всех площадок")
+        self.assertEqual(result.description, "Пост с кнопкой прослушивания")
         self.assertEqual(len(result.id), 32)
         self.assertIsInstance(result.input_message_content, InputTextMessageContent)
         self.assertIn(
@@ -1586,7 +1416,7 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.description, "Post with every platform button")
+        self.assertEqual(result.description, "Post with a listening link")
 
     async def test_inline_channel_result_keeps_urls_and_drops_switch_button(
         self,
@@ -1769,7 +1599,7 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
                 "<blockquote><b>Подводка недели</b>"
             )
         )
-        self.assertIn("Подборка · 2 релиза", result.input_message_content.message_text)
+        self.assertIn("2 трека", result.input_message_content.message_text)
 
     async def test_inline_share_handler_returns_one_collection_card(self) -> None:
         from music_links_bot.chat.bot_inline import inline_query_handler
@@ -2343,7 +2173,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(message.replies), 1)
         self.assertIn("Релиз не найден", message.replies[0])
-        self.assertIn("<code>артист — трек</code>", message.replies[0])
+        self.assertIn("артист — трек", message.replies[0])
         self.assertIn("<blockquote>привет</blockquote>", message.replies[0])
         keyboard = message.reply_kwargs[0]["reply_markup"].inline_keyboard
         self.assertEqual(keyboard[0][0].text, "✏️ Изменить запрос")
@@ -2555,7 +2385,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         await track_lookup_message(UpdateStub(message), context)
 
         self.assertEqual(len(message.replies), 1)
-        self.assertIn("🎶 <b>Artist</b>\nПодборка · 3 релиза", message.replies[0])
+        self.assertIn("🎶 <b>Подборка</b>\n3 трека", message.replies[0])
         self.assertNotIn("найдено", message.replies[0])
         self.assertNotIn("open.spotify.com", message.replies[0])
         self.assertNotIn("<blockquote>", message.replies[0])
@@ -3231,7 +3061,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
             {"appleMusic": "https://music.apple.com/album/paranoid"},
         )
         keyboard = _build_link_keyboard(tracks[0].links)
-        self.assertEqual(keyboard.inline_keyboard[0][0].text, "🍎 Apple Music")
+        self.assertEqual(keyboard.inline_keyboard[0][0].text, "🎧 Слушать трек")
 
     async def test_lookup_tracks_uses_soundcloud_metadata_fallback(self) -> None:
         tracks, unavailable_urls = await _lookup_tracks(
@@ -3317,7 +3147,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         )
 
         buttons = [button for row in keyboard.inline_keyboard for button in row]
-        self.assertEqual([button.text for button in buttons], ["🟠 SoundCloud"])
+        self.assertEqual([button.text for button in buttons], ["🎧 Слушать трек"])
 
 
 if __name__ == "__main__":

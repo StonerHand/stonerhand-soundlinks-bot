@@ -61,6 +61,7 @@ async def guard_input(update, context, *, text):
             "hashtags",
             "cover",
             "crate_title",
+            "crate_comment",
             "crate_note",
             "crate_section",
             "template_name",

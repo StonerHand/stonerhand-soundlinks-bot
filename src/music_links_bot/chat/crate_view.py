@@ -44,14 +44,6 @@ def render_crate(
                 [cb("cancel", "clear_cancel")],
             ]
         )
-    if screen == "style" and items:
-        return get_text(lang, "crate_style_title"), InlineKeyboardMarkup(
-            [
-                [_prefs_button(lang, "crate_layout", "layout")],
-                [_prefs_button(lang, "crate_grouping", "grouping")],
-                [cb("crate_back", "open")],
-            ]
-        )
     if screen == "more" and items:
         return get_text(lang, "crate_more_title"), InlineKeyboardMarkup(
             [
@@ -78,7 +70,9 @@ def render_crate(
         rows.extend(_selected_rows(items, selected_index, cb))
     if can_undo:
         rows.append([cb("crate_undo", "undo")])
-    rows.append([cb("crate_style", "style"), cb("crate_rename", "rename")])
+    rows.append([cb("crate_rename", "rename")])
+    if len(items) >= 2:
+        rows.append([cb("ed_quick_text", "comment")])
     rows.extend(
         _main_action_rows(
             items,

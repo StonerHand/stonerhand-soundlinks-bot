@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stonerhand-soundlinks-bot"
-version = "2.24.0"
+version = "3.0.0"
 description = "Telegram-native music publishing bot with universal release cards, collections, scheduling and channel delivery."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -150,7 +150,6 @@ files = [
   "src/music_links_bot/tg/webhook_secret.py",
   "src/music_links_bot/core/config.py",
   "src/music_links_bot/tg/update_execution.py",
-  "src/music_links_bot/ops/qstash_auth.py",
   "src/music_links_bot/chat/bot.py",
   "src/music_links_bot/ops/alerts.py",
   "src/music_links_bot/providers/artist.py",

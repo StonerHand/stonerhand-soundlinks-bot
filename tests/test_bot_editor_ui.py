@@ -41,10 +41,10 @@ class PostEditorTests(unittest.TestCase):
     def test_editor_rows_show_toggle_states_and_actions(self) -> None:
         rows = _editor_rows("abc123", self._draft(hashtags=True), settings=True)
         self.assertEqual(
-            [button.callback_data for button in rows[0]],
+            [row[0].callback_data for row in rows[:2]],
             ["v2|editor|ti|abc123", "v2|editor|hs|abc123"],
         )
-        self.assertEqual([button.text for button in rows[1]], ["🎨 Вид", "🔗 Кнопки"])
+        self.assertEqual([button.text for button in rows[1]], ["# Изменить хештеги"])
         self.assertEqual(_editor_more_rows("abc123", self._draft(hashtags=True)), rows)
 
     def test_editor_rows_make_admin_publication_immediately_visible(self) -> None:
@@ -57,12 +57,11 @@ class PostEditorTests(unittest.TestCase):
                 "✏️ Изменить",
                 "↗️ Поделиться",
                 "🎶 В подборку",
-                "🔖 В избранное",
             ],
         )
         # The main action comes first, right under the post.
         self.assertEqual(rows[0][0].style, "primary")
-        self.assertEqual(rows[0][0].callback_data, "v2|editor|p|abc123")
+        self.assertEqual(rows[0][0].callback_data, "v2|editor|pc|abc123")
         # Sharing sends this exact edited post, not a fresh lookup of the link.
         self.assertEqual(rows[1][1].switch_inline_query, "post:abc123")
 
@@ -141,7 +140,7 @@ class PostEditorTests(unittest.TestCase):
     def test_editor_rows_keep_one_compact_action_row(self) -> None:
         rows = _editor_rows("abc123", self._draft())
 
-        self.assertEqual([len(row) for row in rows], [1, 2, 2])
+        self.assertEqual([len(row) for row in rows], [1, 2, 1])
         self.assertEqual(
             [button.text for row in rows for button in row],
             [
@@ -149,7 +148,6 @@ class PostEditorTests(unittest.TestCase):
                 "✏️ Изменить",
                 "📩 Себе",
                 "🎶 В подборку",
-                "🔖 В избранное",
             ],
         )
         self.assertEqual(rows[0][0].switch_inline_query, "post:abc123")
@@ -199,7 +197,7 @@ class PostEditorTests(unittest.TestCase):
         self.assertTrue(text.startswith("✏️ <b>Редактор</b>"))
         self.assertIn("С обложкой · без тегов · 1 площадка · без текста", text)
         labels = [button.text for row in keyboard.inline_keyboard for button in row]
-        self.assertIn("✏️ Текст", labels)
+        self.assertIn("💬 Авторский комментарий", labels)
         self.assertIn("✓ Готово", labels)
 
     def test_workspace_keeps_five_actions_and_no_external_links(self) -> None:
@@ -207,7 +205,7 @@ class PostEditorTests(unittest.TestCase):
         draft["item"]["links"]["tidal"] = "https://tidal.com/track/1"
         _, keyboard = _render_track_draft(draft, None, draft_id="abc123")
         buttons = [button for row in keyboard.inline_keyboard for button in row]
-        self.assertEqual(len(buttons), 5)
+        self.assertEqual(len(buttons), 4)
         self.assertTrue(all(button.url is None for button in buttons))
         self.assertEqual(buttons[0].text, "↗️ Поделиться")
 
@@ -286,7 +284,7 @@ class PublicationOverrideTests(unittest.TestCase):
         ]
         self.assertEqual(
             urls,
-            ["https://tidal.com/track/1", "https://open.spotify.com/track/1"],
+            [],
         )
 
     def test_unknown_platform_selection_falls_back_to_default(self) -> None:

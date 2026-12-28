@@ -195,7 +195,7 @@ class CollectionCollageTests(unittest.TestCase):
         self.assertEqual(image.format, "JPEG")
         self.assertEqual(image.size, (600, 600))
         self.assertGreater(image.getpixel((100, 300))[0], 180)
-        self.assertGreater(image.getpixel((450, 100))[1], 180)
+        self.assertGreater(image.getpixel((300, 100))[1], 180)
         self.assertGreater(image.getpixel((450, 500))[2], 180)
 
     def test_six_cover_layout_uses_every_tile_in_three_by_two_grid(self) -> None:

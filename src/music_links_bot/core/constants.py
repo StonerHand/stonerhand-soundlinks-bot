@@ -67,4 +67,10 @@ CHANNEL_USERNAME = "stonerhand"
 
 def channel_target(bot_data: dict) -> int | str:
     """Where channel posts go: the configured chat, else the public channel."""
-    return bot_data.get("publish_chat_id") or f"@{CHANNEL_USERNAME}"
+    from music_links_bot.core.release_preferences import current_presentation
+
+    return (
+        current_presentation.get().channel
+        or bot_data.get("publish_chat_id")
+        or f"@{CHANNEL_USERNAME}"
+    )

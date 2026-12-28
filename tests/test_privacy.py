@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from music_links_bot.chat.privacy import delete_user_data
-from music_links_bot.publishing.publish_queue import add_job, load_jobs
+from music_links_bot.publishing.publish_queue import load_jobs
 from music_links_bot.state.bot_crate import add_to_crate, load_crate
 from music_links_bot.state.bot_runtime import BotRuntime
 
@@ -52,9 +52,10 @@ class PrivacyTests(unittest.IsolatedAsyncioTestCase):
             draft_id="own",
             item=_draft(7, "Dragonaut")["item"],
         )
-        await add_job(context, _draft(7, "Dragonaut"), 1000)
-        await add_job(context, _draft(8, "Flood"), 2000)
-
+        bot_data["publish_queue"] = [
+            {"id": str(i), "draft": _draft(i, title), "publish_at": 1000}
+            for i, title in [(7, "Dragonaut"), (8, "Flood")]
+        ]
         with patch("music_links_bot.chat.privacy.remove_identity") as remove_identity:
             result = await delete_user_data(context, 7)
 

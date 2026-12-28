@@ -1,15 +1,16 @@
 {
-  "text": "✏️ <b>Редактор</b>\n\n<b>Sleep — Dopesmoker</b>\n\n🎧 Трек\n\n#stonerhand #track\n\n<i>С обложкой · 2 тега · 2 площадки · без текста</i>",
   "rows": [
     [
       [
-        "✏️ Текст",
+        "💬 Авторский комментарий",
         "v2|editor|ti|draft123",
         null,
         null
-      ],
+      ]
+    ],
+    [
       [
-        "# Теги",
+        "# Изменить хештеги",
         "v2|editor|hs|draft123",
         null,
         null
@@ -17,22 +18,16 @@
     ],
     [
       [
-        "🎨 Вид",
-        "v2|editor|ap|draft123",
-        null,
-        null
-      ],
-      [
-        "🔗 Кнопки",
-        "v2|editor|ls|draft123",
+        "🖼 Заменить обложку",
+        "v2|editor|ci|draft123",
         null,
         null
       ]
     ],
     [
       [
-        "⋯ Ещё",
-        "v2|editor|tools|draft123",
+        "↩️ Исходный вид",
+        "v2|editor|reset|draft123",
         null,
         null
       ]
@@ -45,5 +40,6 @@
         "primary"
       ]
     ]
-  ]
+  ],
+  "text": "✏️ <b>Редактор</b>\n\n<b>Sleep — Dopesmoker</b>\n\n🎧 Трек\n\n#stonerhand #track\n\n<i>С обложкой · 2 тега · 2 площадки · без текста</i>"
 }

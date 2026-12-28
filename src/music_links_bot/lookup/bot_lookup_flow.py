@@ -57,7 +57,6 @@ from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import (
     CHANNEL_USERNAME,
     MAX_LINKS_PER_MESSAGE,
-    channel_target,
 )
 from music_links_bot.core.draft_model import new_track_draft
 from music_links_bot.core.i18n import get_text
@@ -112,10 +111,6 @@ from music_links_bot.lookup.lookup_transport import (
     send_track_video_pair_result as _send_track_video_pair_result,
 )
 from music_links_bot.providers.track_merge import coalesce_equivalent_tracks
-from music_links_bot.publishing.channel_templates import (
-    apply_loaded_template,
-    load_channel_template,
-)
 from music_links_bot.publishing.chat_access import check_publish_access
 from music_links_bot.publishing.publication_service import (
     PublicationService,
@@ -190,34 +185,13 @@ async def _send_track_draft(
         search_query=search_query or "",
         can_publish=(is_owner(context, user_id)),
     )
-    # Each of these is a Redis round trip in front of the card, and none
-    # depends on another: they go together.
-    bot_data = context.application.bot_data
-    targets = [f"user:{user_id}"]
-    if draft["can_publish"]:
-        targets.append(channel_target(bot_data))
-    *templates, crate_items = await asyncio.gather(
-        *(load_channel_template(context, target) for target in targets),
-        load_crate(bot_data, user_id),
-    )
-    for template in templates:
-        apply_loaded_template(draft, template)
-
+    crate_items = await load_crate(context.application.bot_data, user_id)
     session = await _runtime(context).get_session(user_id, lang=lang)
     apply_preferences(draft, session)
     draft["in_crate"] = crate_contains_item(crate_items, draft["item"])
     draft["crate_count"] = len(crate_items)
 
     await _store_draft(context, draft_id, draft)
-    from music_links_bot.editor.bot_quick_publish import try_quick_publish
-
-    if await try_quick_publish(
-        message, context, draft_id=draft_id, draft=draft, track=track, user_id=user_id
-    ):
-        await _record_recent_item(
-            context, user_id, track, track_share_url(track) or track.page_url or ""
-        )
-        return
     text, keyboard = _render_track_draft(draft, context, draft_id=draft_id)
     await _reply_with_track(
         message,
@@ -232,7 +206,7 @@ async def _send_track_draft(
         # The owner's next tap is usually Publish, and that photo needs the
         # signed cover: it is prepared while they read the card.
         run_behind(
-            bot_data,
+            context.application.bot_data,
             warm_cover(context, track.thumbnail_url, channel_username=CHANNEL_USERNAME),
             what="Cover head start",
         )

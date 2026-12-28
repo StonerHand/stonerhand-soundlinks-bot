@@ -219,7 +219,6 @@ def _storage_snapshot() -> tuple[dict, dict, dict]:
     """Read Redis health, queue and metrics through one client and event loop."""
     import asyncio
 
-    from music_links_bot.publishing.publish_queue import QUEUE_KV_KEY, QUEUE_TICK_KV_KEY
     from music_links_bot.state.bot_runtime import METRICS_KV_KEY
     from music_links_bot.state.kvstore import KVStore
 
@@ -231,40 +230,24 @@ def _storage_snapshot() -> tuple[dict, dict, dict]:
             {"configured": False},
         )
 
-    async def read() -> tuple[bool, object, object, object]:
+    async def read():
         try:
-            ping, jobs, metrics, tick = await asyncio.gather(
-                kv.ping(),
-                kv.get_json_required(QUEUE_KV_KEY),
-                kv.get_json(METRICS_KV_KEY),
-                kv.get_json(QUEUE_TICK_KV_KEY),
-            )
-            if jobs is not None and not isinstance(jobs, list):
-                raise ValueError("Invalid queue snapshot")
-            return bool(ping), jobs, metrics, tick
+            return await asyncio.gather(kv.ping(), kv.get_json(METRICS_KV_KEY))
         finally:
             await kv.aclose()
 
     try:
-        ping, jobs, metrics, tick = asyncio.run(read())
+        ping, metrics = asyncio.run(read())
     # Health must degrade to structured JSON even if an unexpected Redis
     # adapter or event-loop failure escapes the soft KV methods.
     except Exception:  # noqa: BLE001
         return (
             {"ok": False, "configured": True, "detail": "unreachable"},
-            {"configured": True, "size": 0, "overdue": 0, "detail": "unreachable"},
+            {"configured": False, "size": 0, "overdue": 0},
             {"configured": True, "available": False},
         )
 
-    queue = _summarize_queue_jobs(jobs if isinstance(jobs, list) else [])
-    queue["last_tick_at"] = (
-        _safe_int(tick.get("completed_at") or tick.get("started_at"))
-        if isinstance(tick, dict)
-        else 0
-    )
-    queue["worker_stale"] = bool(
-        queue["overdue"] and queue["last_tick_at"] < time.time() - 900
-    )
+    queue = {"configured": False, "size": 0, "overdue": 0}
     metrics_status = (
         {"configured": True, "available": True, **metrics}
         if isinstance(metrics, dict)

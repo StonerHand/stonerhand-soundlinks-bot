@@ -8,7 +8,6 @@ from telegram import InlineKeyboardMarkup
 from test_release_119_state import RedisModel, ctx, draft, track
 
 from music_links_bot.cards.release_tags import build_collection_hashtags
-from music_links_bot.chat.bot_recent import render_drafts_view
 from music_links_bot.chat.bot_ui import editor_rows, version_editor_keyboard
 from music_links_bot.core.release_preferences import (
     PresentationPreferences,
@@ -27,7 +26,7 @@ from music_links_bot.lookup.input_routing import collection_input, guard_input
 from music_links_bot.lookup.lookup_models import LookupBundle, SourceStatus
 from music_links_bot.lookup.lookup_recovery import capture_sources, completed_sources
 from music_links_bot.state.bot_runtime import BotRuntime, UserSession
-from music_links_bot.state.bot_storage import load_draft, load_drafts, store_draft
+from music_links_bot.state.bot_storage import load_draft, store_draft
 
 
 def query():
@@ -104,40 +103,6 @@ class Release119Journeys(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(send.await_args.kwargs["found_count"], 2)
         finally:
             collection_input.reset(token)
-
-    async def test_replace_does_not_delete_existing_post_on_uncertain_send(self):
-        from music_links_bot.editor.editor_delivery import _run_primary_editor_action
-        from music_links_bot.publishing.delivery_receipts import DeliveryBlockedError
-
-        context = ctx(RedisModel())
-        context.application.bot_data["admin_chat_id"] = 7
-        request = SimpleNamespace(
-            action="x",
-            context=context,
-            user_id=7,
-            draft=draft(),
-            track=track(),
-            query=query(),
-            lang="ru",
-            draft_id="d",
-        )
-        with (
-            patch(
-                "music_links_bot.editor.editor_delivery._find_posted_record",
-                AsyncMock(return_value={"message_id": 1}),
-            ),
-            patch(
-                "music_links_bot.editor.editor_delivery._publish_draft",
-                AsyncMock(side_effect=DeliveryBlockedError({"status": "uncertain"})),
-            ),
-            patch(
-                "music_links_bot.editor.editor_delivery._delete_duplicate_editor_post",
-                AsyncMock(),
-            ) as remove,
-        ):
-            with self.assertRaises(DeliveryBlockedError):
-                await _run_primary_editor_action(request)
-            remove.assert_not_called()
 
     async def test_expired_saved_posts_do_not_exhaust_save_limit(self):
         context = ctx(RedisModel())
@@ -269,35 +234,6 @@ class Release119Journeys(unittest.IsolatedAsyncioTestCase):
             self.assertFalse((await runtime.get_session(7)).pending_input)
         finally:
             collection_input.reset(token)
-
-    async def test_library_filters_search_owner_and_deleted_posts_in_one_batch(self):
-        context = ctx(RedisModel())
-        for i in range(3):
-            value = draft()
-            value["item"]["title"] = f"Release {i}"
-            if i == 1:
-                value["published_at"] = 1
-            if i == 2:
-                value["chat_id"] = 8
-            await store_draft(context, str(i), value)
-        text, keyboard = await render_drafts_view(
-            context,
-            user_id=7,
-            lang="ru",
-            draft_ids=["0", "1", "2", "invalid|id"],
-            load_draft=load_draft,
-            load_many=load_drafts,
-            filter_by="published",
-            search="Release",
-        )
-        labels = " ".join(b.text for row in keyboard.inline_keyboard for b in row)
-        self.assertIn("Release 1", labels)
-        self.assertNotIn("Release 0", labels)
-        self.assertNotIn("Release 2", labels)
-        self.assertEqual(context.application.bot_data["kv_store"].batch_calls, 1)
-        # Filters are five short icons in one row; everything else stays wide.
-        self.assertEqual(len(keyboard.inline_keyboard[0]), 5)
-        self.assertTrue(all(len(row) <= 2 for row in keyboard.inline_keyboard[1:]))
 
     async def test_stale_editor_button_refreshes_without_applying_toggle(self):
         from music_links_bot.editor.bot_editor import (

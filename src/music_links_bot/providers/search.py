@@ -360,7 +360,7 @@ class SearchClient:
 
         async def lookup(country: str) -> SearchCandidate | None:
             try:
-                async with asyncio.timeout(0.35 if include_tracks else 1.0):
+                async with asyncio.timeout(0.65 if include_tracks else 1.0):
                     return await self._apple_store_lookup(
                         item_id, country, include_tracks
                     )
@@ -372,10 +372,11 @@ class SearchClient:
                 candidate = await lookup(primary)
                 if candidate is not None:
                     return candidate
-                for start in range(0, len(others), 2):
+                batch_size = 3 if include_tracks else 2
+                for start in range(0, len(others), batch_size):
                     tasks = [
                         asyncio.create_task(lookup(c))
-                        for c in others[start : start + 2]
+                        for c in others[start : start + batch_size]
                     ]
                     try:
                         for ready in asyncio.as_completed(tasks):
@@ -408,7 +409,7 @@ class SearchClient:
                 for c in _extract_release_candidates(payload)
                 if _apple_item_id(c.url) == item_id
             ]
-        except (httpx.HTTPError, ValueError):
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError):
             LOGGER.debug("Apple Music metadata fallback failed", exc_info=True)
             return None
         candidate = candidates[0] if candidates else None
