@@ -101,7 +101,48 @@ def build_share_query(urls: list[str]) -> str | None:
     return query if len(query) <= MAX_SHARE_QUERY_LENGTH else None
 
 
+async def prepare_share_query(kv, urls: list[str]) -> str | None:
+    compact = build_share_query(urls)
+    if compact or kv is None or not 2 <= len(urls) <= MAX_SHARE_ITEMS:
+        return compact
+    import hashlib
+    import json
+
+    if not all(
+        url and len(url) <= 2048 and is_supported_music_url(url) for url in urls
+    ):
+        return None
+    clean = list(dict.fromkeys(cache_key_for_url(url) for url in urls))
+    token = hashlib.sha256(json.dumps(clean).encode()).hexdigest()[:32]
+    if await kv.set_json("share:v1:" + token, clean, ttl_seconds=180 * 86400):
+        return "sh6|" + token
+    return None
+
+
+async def resolve_share_query(kv, query: str) -> list[str] | None:
+    if not query.startswith("sh6|"):
+        return parse_share_query(query)
+    token = query[4:]
+    if kv is None or not re.fullmatch("[0-9a-f]{32}", token):
+        return []
+    urls = await kv.get_json("share:v1:" + token)
+    if (
+        not isinstance(urls, list)
+        or not 1 <= len(urls) <= MAX_SHARE_ITEMS
+        or not all(
+            isinstance(url, str) and len(url) <= 2048 and is_supported_music_url(url)
+            for url in urls
+        )
+    ):
+        return []
+    return urls
+
+
 def build_crate_share_query(items: list[dict[str, Any]]) -> str | None:
+    return build_share_query(crate_urls(items) or [])
+
+
+def crate_urls(items: list[dict[str, Any]]) -> list[str] | None:
     """Build one complete share query from durable collection entries."""
     if not items:
         return None
@@ -114,7 +155,7 @@ def build_crate_share_query(items: list[dict[str, Any]]) -> str | None:
             tracks.append(TrackMatch(**item))
         except (TypeError, ValueError):
             return None
-    return build_share_query([track_share_url(track) or "" for track in tracks])
+    return [track_share_url(track) or "" for track in tracks]
 
 
 def parse_share_query(query: str) -> list[str] | None:

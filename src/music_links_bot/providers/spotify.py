@@ -269,7 +269,7 @@ class SpotifyClient:
                 match.album_title = album.title
             elif (
                 match.kind == "album"
-                and match.duration_ms is None
+                and (match.duration_ms is None or not match.track_titles)
                 and match.track_count
             ):
                 url = match.links["spotify"]
@@ -278,7 +278,7 @@ class SpotifyClient:
                     url, html, expected_count=match.track_count
                 )
                 match.track_titles = details.track_titles
-                match.duration_ms = details.duration_ms
+                match.duration_ms = match.duration_ms or details.duration_ms
                 match.artist_url = match.artist_url or details.artist_url
 
         try:

@@ -54,7 +54,26 @@ async def add_release_panel(
             [b for b in row if not b.url or b.url == CHANNEL_URL]
             for row in keyboard.inline_keyboard
         ]
-        return InlineKeyboardMarkup([[action], *[row for row in rest if row]])
+        # A permanent URL keeps archived posts playable after the menu expires.
+        link = next(
+            (
+                b.url
+                for row in keyboard.inline_keyboard
+                for b in row
+                if b.url and b.url != CHANNEL_URL
+            ),
+            None,
+        )
+        actions = [action]
+        if link:
+            from music_links_bot.core.i18n import resolve_lang
+
+            actions.append(
+                InlineKeyboardButton(
+                    "Open link" if resolve_lang(None) == "en" else "По ссылке", url=link
+                )
+            )
+        return InlineKeyboardMarkup([actions, *[row for row in rest if row]])
     if inline:
         username = getattr(context.bot, "username", None)
         if not username:

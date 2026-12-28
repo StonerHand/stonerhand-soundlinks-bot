@@ -7,6 +7,7 @@ from telegram import InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
 
+from music_links_bot.core.config import is_owner as _is_admin
 from music_links_bot.core.human_time import local_time_html
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.publishing.publish_queue import (
@@ -23,12 +24,6 @@ from music_links_bot.state.bot_runtime import CallbackAction, encode_callback
 from music_links_bot.tg.telegram_buttons import button as InlineKeyboardButton
 
 QUEUE_PAGE_SIZE = 8
-
-
-def _is_admin(context, user_id: int) -> bool:
-    return bool(
-        user_id and context.application.bot_data.get("admin_chat_id") == user_id
-    )
 
 
 def _page_number(value: str | None) -> int:

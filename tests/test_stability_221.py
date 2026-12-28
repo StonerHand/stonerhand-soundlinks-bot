@@ -31,7 +31,10 @@ def test_queue_edits_and_unknown_status():
         assert not await queue._claim_due_jobs(ctx, now=200, owner="worker")
         with pytest.raises(queue.QueueBusyError):
             await queue.add_job(ctx, draft, 100)
-        assert queue._normalize_job({"id": "legacy"})["status"] == queue.JOB_PENDING
+        assert (
+            queue._normalize_job({"id": "legacy", "publish_at": 100})["status"]
+            == queue.JOB_PENDING
+        )
 
     asyncio.run(run())
 

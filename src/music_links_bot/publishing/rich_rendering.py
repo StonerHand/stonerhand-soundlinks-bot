@@ -429,9 +429,9 @@ def _tracklist(track: TrackMatch) -> str:
     from music_links_bot.core.i18n import resolve_lang
 
     label = "Tracklist" if resolve_lang(None) == "en" else "Трек-лист"
-    body = _lines(
-        "\n".join(f"{i:02} · {name}" for i, name in enumerate(track.track_titles, 1))
-    )
+    from music_links_bot.cards.formatter import numbered_titles
+
+    body = "<br>".join(numbered_titles(track))
     return f"<details><summary>{label}</summary><p>{body}</p></details>"
 
 
@@ -443,23 +443,12 @@ def _styled_card(
     reply_markup,
     lead: str = "",
 ) -> str:
-    from music_links_bot.cards.formatter import release_details
-    from music_links_bot.core.release_presentation import (
-        compact_release_title,
-        release_emoji,
-    )
+    from music_links_bot.cards.formatter import card_details, card_title
 
-    title = html.escape(MusicPublication.track_title(track))
-    details = html.escape(release_details(track, style=style))
+    title = card_title(track, style).replace("\n", "<br/>")
+    details = card_details(track, style)
     if style == "minimal":
-        heading = f"<p><b>{html.escape(compact_release_title(track.title))}</b>"
-        if track.artist and track.artist.casefold().strip() not in {
-            "various artists",
-            "various",
-            "разные исполнители",
-        }:
-            heading += f"<br/>{html.escape(track.artist)}"
-        pieces = [media, heading + "</p>"]
+        pieces = [media, f"<p>{title}</p>"]
     elif style == "editorial":
         pieces = [f"<h2>{title}</h2>", media]
     else:
@@ -467,8 +456,7 @@ def _styled_card(
     if lead:
         pieces.append(sanitize_rich_fragment(lead))
     if details:
-        icon = "" if style == "minimal" else release_emoji(track) + " "
-        pieces.append(f"<p>{icon}{details}</p>")
+        pieces.append(f"<p>{details}</p>")
     if listing := _tracklist(track):
         pieces.append(listing)
     if style == "vinyl":
@@ -605,6 +593,28 @@ def _bounded_rich_html(pieces: list[str]) -> str:
     value = "\n".join(pieces)
     if len(value) <= MAX_RICH_HTML:
         return value
+    for index, piece in enumerate(pieces):
+        if piece.startswith(
+            (
+                "<details><summary>Трек-лист</summary><p>",
+                "<details><summary>Tracklist</summary><p>",
+            )
+        ):
+            header, _, body = piece.partition("<p>")
+            tail = "<br>…</p></details>"
+            remaining = (
+                MAX_RICH_HTML - (len(value) - len(piece)) - len(header) - 3 - len(tail)
+            )
+            kept = []
+            for line in body.removesuffix("</p></details>").split("<br>"):
+                remaining -= len(line) + 4
+                if remaining < 0:
+                    break
+                kept.append(line)
+            pieces[index] = header + "<p>" + "<br>".join(kept) + tail if kept else ""
+            value = "\n".join(pieces)
+            if len(value) <= MAX_RICH_HTML:
+                return value
     selected: list[str] = []
     continuation = "<p><i>…</i></p>"
     for piece in pieces:

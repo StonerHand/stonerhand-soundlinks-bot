@@ -44,6 +44,7 @@ from music_links_bot.cards.sharing import (
     add_share_button,
     build_share_query,
     collection_result_title,
+    prepare_share_query,
     track_share_url,
 )
 from music_links_bot.core.i18n import get_text
@@ -237,7 +238,7 @@ async def _send_cards(
     if allow_share:
         keyboard = add_share_button(
             keyboard,
-            share_query=build_share_query(urls),
+            share_query=await prepare_share_query(kv, urls),
             label=get_text(lang, "share_post"),
         )
     await send_track_result(
@@ -290,6 +291,7 @@ async def send_nts_result(
     include_hashtags: bool,
     lang: str,
     allow_share: bool = True,
+    kv=None,
     requested_count: int | None = None,
 ) -> None:
     await _send_cards(
@@ -304,6 +306,7 @@ async def send_nts_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
     )
 
 
@@ -318,6 +321,7 @@ async def send_playlist_result(
     include_hashtags: bool,
     lang: str,
     allow_share: bool = True,
+    kv=None,
     requested_count: int | None = None,
     import_id: str | None = None,
 ) -> None:
@@ -333,6 +337,7 @@ async def send_playlist_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
         extra_single_row=[
             InlineKeyboardButton(
                 get_text(lang, "playlist_import"),
@@ -356,6 +361,7 @@ async def send_artist_result(
     include_hashtags: bool,
     lang: str,
     allow_share: bool = True,
+    kv=None,
     requested_count: int | None = None,
 ) -> None:
     await _send_cards(
@@ -370,6 +376,7 @@ async def send_artist_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
     )
 
 
@@ -436,14 +443,15 @@ async def send_mixed_result(
     if allow_share:
         keyboard = add_share_button(
             keyboard,
-            share_query=build_share_query(
+            share_query=await prepare_share_query(
+                context.application.bot_data.get("kv_store"),
                 [
                     *[track_share_url(track) or "" for track in tracks],
                     *[playlist.url for playlist in playlists],
                     *[artist.url for artist in artists],
                     *[radio.url for radio in radios],
                     *[video.url for video in videos],
-                ]
+                ],
             ),
             label=get_text(lang, "share_post"),
         )

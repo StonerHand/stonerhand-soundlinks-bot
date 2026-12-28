@@ -130,7 +130,11 @@ class SearchClient:
         if candidate is None:
             return None
         self._candidate_cache.set(cache_key, candidate)
-        if from_cache and candidate.kind == "album" and candidate.duration_ms is None:
+        if (
+            from_cache
+            and candidate.kind == "album"
+            and (candidate.duration_ms is None or not candidate.track_titles)
+        ):
             candidate = await self.lookup_release_metadata(candidate.url) or candidate
 
         kind = "album" if candidate.kind == "album" else "song"
@@ -183,7 +187,7 @@ class SearchClient:
         try:
             candidate = await asyncio.wait_for(
                 self._lookup_apple_candidate(source_url, include_tracks=True),
-                timeout=1.25,
+                timeout=1.45,
             )
         except TimeoutError:
             return None
@@ -356,7 +360,7 @@ class SearchClient:
 
         async def lookup(country: str) -> SearchCandidate | None:
             try:
-                async with asyncio.timeout(1.0):
+                async with asyncio.timeout(0.35 if include_tracks else 1.0):
                     return await self._apple_store_lookup(
                         item_id, country, include_tracks
                     )

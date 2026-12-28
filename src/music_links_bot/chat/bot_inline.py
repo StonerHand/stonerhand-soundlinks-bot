@@ -44,8 +44,9 @@ from music_links_bot.cards.sharing import (
     add_share_button,
     build_share_query,
     make_channel_safe_keyboard,
-    parse_share_query,
+    prepare_share_query,
     render_inline_share_card,
+    resolve_share_query,
     track_share_url,
 )
 from music_links_bot.chat.inline_feedback import remember_results
@@ -173,6 +174,41 @@ def _failure_hint(lang, reason):
     )
 
 
+def _cover_key(url: str) -> str:
+    from music_links_bot.artwork.branding import (
+        brand_label,
+        brand_logo_url,
+        branded_cover_key,
+    )
+
+    return branded_cover_key(url, label=brand_label(), logo_url=brand_logo_url())
+
+
+async def _discard_invalid_covers(context, results, exc):
+    from telegram.error import BadRequest
+
+    from music_links_bot.artwork.telegram_media_cache import forget_photo_file_id
+
+    if not isinstance(exc, BadRequest) or not any(
+        marker in str(exc).casefold()
+        for marker in (
+            "wrong file identifier",
+            "file_reference_expired",
+            "file_id_invalid",
+        )
+    ):
+        return
+    for result in results:
+        if not _result_uses_rich(result) or not result.thumbnail_url:
+            continue
+        for item in result.input_message_content["rich_message"].get("media", []):
+            file_id = item.get("media", {}).get("media")
+            if file_id:
+                await forget_photo_file_id(
+                    context, _cover_key(result.thumbnail_url), file_id
+                )
+
+
 async def inline_query_handler(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -198,7 +234,12 @@ async def inline_query_handler(
             channel_safe=channel_safe,
         )
         return
-    shared_urls = parse_share_query(query_text)
+    shared_urls = await resolve_share_query(
+        context.application.bot_data.get("kv_store"), query_text
+    )
+    if shared_urls == [] and query_text.startswith("sh6|"):
+        await _answer_inline_hint(inline_query, get_text(lang, "inline_hint_not_found"))
+        return
     source_urls = extract_supported_urls(query_text)
     if (
         len(shared_urls if shared_urls is not None else source_urls)
@@ -317,7 +358,7 @@ async def inline_query_handler(
                 exc,
                 unsupported=rich_api_unavailable(exc),
             )
-            # Rich is now marked unavailable, so these come back classic.
+            await _discard_invalid_covers(context, results, exc)
             try:
                 classic_results = await _page_results(
                     page_urls,
@@ -476,6 +517,7 @@ async def _answer_inline_collection(
                 exc,
                 unsupported=rich_api_unavailable(exc),
             )
+            await _discard_invalid_covers(context, [result], exc)
             classic_result = await _build_inline_collection_result(
                 source_urls,
                 context,
@@ -832,20 +874,13 @@ async def _build_inline_result(
         and track.thumbnail_url
         and rich_messages_enabled()
     ):
-        from music_links_bot.artwork.branding import (
-            brand_label,
-            brand_logo_url,
-            branded_cover_key,
-        )
         from music_links_bot.artwork.telegram_media_cache import get_cached_file_id
         from music_links_bot.cards.formatter import build_auto_hashtags
         from music_links_bot.publishing.rich_rendering import (
             build_rich_inline_card_html,
         )
 
-        key = branded_cover_key(
-            track.thumbnail_url, label=brand_label(), logo_url=brand_logo_url()
-        )
+        key = _cover_key(track.thumbnail_url)
         if cached := await get_cached_file_id(context, key):
             rich_html = build_rich_inline_card_html(
                 track,
@@ -910,6 +945,7 @@ async def _build_inline_collection_result(
         return await _build_inline_result(
             source_urls[0],
             context,
+            force_classic=force_classic,
             lang=lang,
             channel_safe=channel_safe,
         )
@@ -930,7 +966,9 @@ async def _build_inline_collection_result(
             raise track_lookup.LookupFailure(bundle.statuses[0].reason)
         return None
 
-    share_query = build_share_query(source_urls)
+    share_query = await prepare_share_query(
+        context.application.bot_data.get("kv_store"), source_urls
+    )
     intro_html = ""
     collection_name = None
     if user_id > 0:

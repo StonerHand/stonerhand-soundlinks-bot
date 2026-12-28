@@ -26,6 +26,7 @@ from music_links_bot.chat.bot_ui import (
     build_start_keyboard,
 )
 from music_links_bot.chat.privacy import delete_user_data
+from music_links_bot.core.config import is_owner as _is_owner
 from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.editor.bot_builder import active_card_label
@@ -83,8 +84,7 @@ async def home_state(
     context: ContextTypes.DEFAULT_TYPE, user_id: int
 ) -> tuple[int, bool]:
     items = await load_crate(context.application.bot_data, user_id)
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
-    return len(items), admin_chat_id is not None and user_id == admin_chat_id
+    return len(items), _is_owner(context, user_id)
 
 
 async def _active_home_card(
@@ -503,11 +503,6 @@ async def recent_view(
     del page
     user_id = query.from_user.id if query.from_user else 0
     return await render_search_view(context, user_id=user_id, lang=lang)
-
-
-def _is_owner(context, user_id: int) -> bool:
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
-    return admin_chat_id is not None and admin_chat_id == user_id
 
 
 async def owner_summary(context, session, *, queued: int, lang: str) -> str:

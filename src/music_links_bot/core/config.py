@@ -63,6 +63,12 @@ def _parse_user_countries() -> tuple[str, ...]:
     return countries or ("US",)
 
 
+def is_owner(context, user_id: int) -> bool:
+    return bool(
+        user_id and context.application.bot_data.get("admin_chat_id") == user_id
+    )
+
+
 def _parse_optional_int(env_name: str) -> int | None:
     raw_value = os.getenv(env_name, "").strip()
     if not raw_value:

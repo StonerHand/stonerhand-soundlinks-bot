@@ -18,6 +18,7 @@ from music_links_bot.cards.keyboards import (
 )
 from music_links_bot.cards.release_tags import unique_tags
 from music_links_bot.chat.bot_menu import runtime_for, update_lang
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.i18n import get_text
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.release_preferences import (
@@ -182,8 +183,7 @@ async def consume_pending_input(
 async def _consume_brand_label(typed: _TypedInput) -> bool:
     await _clear_pending(typed.runtime, typed.session)
     bot_data = typed.context.application.bot_data
-    admin_chat_id = bot_data.get("admin_chat_id")
-    if admin_chat_id is None or admin_chat_id != typed.user_id:
+    if not is_owner(typed.context, typed.user_id):
         return True
     from music_links_bot.artwork.brand_settings import save_brand_label
     from music_links_bot.artwork.cover_style import brand_label
@@ -422,8 +422,7 @@ async def _schedule_custom_time(
             parse_mode=ParseMode.HTML,
         )
         return DraftInputResult()
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
-    if not draft.get("can_publish") or admin_chat_id != user_id:
+    if not draft.get("can_publish") or not is_owner(context, user_id):
         await message.reply_text(get_text(lang, "ed_admin_only"))
         return DraftInputResult(clear_pending=True)
     try:

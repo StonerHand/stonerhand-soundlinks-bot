@@ -26,6 +26,7 @@ from music_links_bot.chat.bot_ui import (
     build_delivery_success_keyboard as _build_delivery_success_keyboard,
     build_duplicate_post_keyboard as _duplicate_post_keyboard,
 )
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import CHANNEL_USERNAME, channel_target
 from music_links_bot.core.i18n import get_text
 from music_links_bot.editor.bot_builder import (
@@ -82,8 +83,7 @@ async def _schedule_editor_draft(
     if query.from_user is None:
         await query.answer()
         return
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
-    if not draft.get("can_publish") or admin_chat_id != query.from_user.id:
+    if not draft.get("can_publish") or not is_owner(context, query.from_user.id):
         await query.answer(get_text(lang, "ed_admin_only"), show_alert=True)
         return
     timezone_name = str(
@@ -141,8 +141,7 @@ async def _run_primary_editor_action(request: EditorActionRequest) -> None:
     if request.action == "s":
         await _send_editor_post_to_user(request)
         return
-    admin_chat_id = request.context.application.bot_data.get("admin_chat_id")
-    if not request.user_id or admin_chat_id != request.user_id:
+    if not is_owner(request.context, request.user_id):
         await request.query.answer(
             get_text(request.lang, "ed_admin_only"),
             show_alert=True,

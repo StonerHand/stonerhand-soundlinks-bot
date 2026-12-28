@@ -64,36 +64,50 @@ def format_track_heading(track: TrackMatch) -> str:
     return f"<b>{artist or title}</b>"
 
 
-def format_release_heading(track: TrackMatch, *, style: str = "classic") -> str:
-    """ "Artist — Title" in bold, a blank line, then the release details."""
-    artist, title = _display_text(track.artist), _display_text(track.title)
-    various_artists = track.artist.strip().casefold() in {
+def card_title(track: TrackMatch, style: str) -> str:
+    artist, title = (
+        _display_text(track.artist),
+        _display_text(
+            track.title if style == "classic" else compact_release_title(track.title)
+        ),
+    )
+    if (
+        style != "classic" or track.kind == "album"
+    ) and track.artist.strip().casefold() in {
         "various artists",
         "разные исполнители",
-    }
-    if artist and not (track.kind == "album" and various_artists):
-        heading = (
-            f"<b>{_metadata_link(artist, track.artist_url, 'artist')} — {title}</b>"
-        )
-    else:
-        heading = f"<b>{title}</b>"
-    style = card_style(style)
+        "various",
+    }:
+        artist = ""
+    artist = _metadata_link(artist, track.artist_url, "artist") if artist else ""
     if style == "minimal":
-        heading = f"<b>{title}</b>"
-        if artist and not various_artists:
-            heading += "\n" + _metadata_link(artist, track.artist_url, "artist")
-    elif style == "editorial":
+        return f"<b>{title}</b>" + ("\n" + artist if artist else "")
+    return " — ".join(filter(None, (artist, title)))
+
+
+def card_details(track: TrackMatch, style: str) -> str:
+    details = escape(release_details(track, style=style))
+    if not details or style == "minimal":
+        return details
+    return f"{release_emoji(track)} {details}"
+
+
+def numbered_titles(track: TrackMatch) -> list[str]:
+    return [f"{i:02} · {escape(name)}" for i, name in enumerate(track.track_titles, 1)]
+
+
+def format_release_heading(track: TrackMatch, *, style: str = "classic") -> str:
+    """ "Artist — Title" in bold, a blank line, then the release details."""
+    style = card_style(style)
+    title_html = card_title(track, style)
+    heading = title_html if style == "minimal" else f"<b>{title_html}</b>"
+    if style == "editorial":
         heading = f"<blockquote>{heading}</blockquote>"
     elif style == "vinyl":
         heading = "◉ " + heading
     lines = []
-    details = release_details(track, style=style)
-    if details:
-        lines.append(
-            escape(details)
-            if style == "minimal"
-            else f"{release_emoji(track)} {escape(details)}"
-        )
+    if details := card_details(track, style):
+        lines.append(details)
     # Album membership is provider metadata, never inferred from the song title.
     # A single's "album" carries the song's own name: the line would only
     # repeat the heading.
@@ -145,9 +159,7 @@ def format_track_message(
     if track.track_titles:
         from music_links_bot.cards.publication_budget import visible_length
 
-        listing = "\n".join(
-            f"{i:02} · {escape(name)}" for i, name in enumerate(track.track_titles, 1)
-        )
+        listing = "\n".join(numbered_titles(track))
         if visible_length(text) + telegram_text_length(unescape(listing)) + 2 <= 1024:
             return text.replace(
                 heading,

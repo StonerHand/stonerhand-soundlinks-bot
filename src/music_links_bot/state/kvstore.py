@@ -108,26 +108,42 @@ class KVStore:
         await self._command(["DEL", key])
 
     async def compare_set_required(
-        self, key: str, expected: str | None, value: str, *, ttl_seconds: int
+        self,
+        key: str,
+        expected: str | None,
+        value: str,
+        *,
+        ttl_seconds: int,
+        shared_patch: tuple[str, dict[str, str]] | None = None,
     ) -> bool:
         """Commit only if the exact value read by this worker is still current."""
+        patch_script = ""
+        if shared_patch:
+            patch_script = (
+                "local design=cjson.decode(redis.call('get',KEYS[2]) or '{}'); "
+                "for k,v in pairs(cjson.decode(ARGV[5])) do design[k]=v end; "
+                "redis.call('set',KEYS[2],cjson.encode(design),'EX',315360000); "
+            )
         script = (
             "local old = redis.call('get', KEYS[1]); "
             "if (ARGV[1] == 'missing' and not old) or "
             "(ARGV[1] == 'value' and old == ARGV[2]) then "
-            "redis.call('set', KEYS[1], ARGV[3], 'EX', ARGV[4]); return 1 "
+            + patch_script
+            + "redis.call('set', KEYS[1], ARGV[3], 'EX', ARGV[4]); return 1 "
             "else return 0 end"
         )
         result = await self._command_or_raise(
             [
                 "EVAL",
                 script,
-                "1",
+                "2" if shared_patch else "1",
                 key,
+                *([shared_patch[0]] if shared_patch else []),
                 "missing" if expected is None else "value",
                 expected or "",
                 value,
                 str(ttl_seconds),
+                *([json.dumps(shared_patch[1])] if shared_patch else []),
             ]
         )
         if result not in (0, 1):

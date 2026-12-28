@@ -1870,5 +1870,9 @@
   "reset_done": {
     "ru": "✓ Настройки сброшены",
     "en": "✓ Defaults restored"
+  },
+  "crate_uncertain": {
+    "ru": "Telegram не подтвердил отправку. Проверь канал перед повторной публикацией.",
+    "en": "Delivery unconfirmed. Check the channel before publishing again."
   }
 }

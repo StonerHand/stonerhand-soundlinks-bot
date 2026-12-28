@@ -289,6 +289,17 @@ def test_owner_publishes_the_collection_to_the_channel():
                 revision=crate_revision(items),
             )
         )
+        asyncio.run(
+            _publish_crate(
+                query,
+                context,
+                user_id=7,
+                lang="ru",
+                title="",
+                revision=crate_revision(items),
+            )
+        )
+    assert context.bot.send_message.await_count == 1
     kwargs = context.bot.send_message.await_args.kwargs
     assert kwargs["chat_id"] == "@stonerhand"
     assert "Dragonaut" in kwargs["text"] and "Gardenia" in kwargs["text"]
