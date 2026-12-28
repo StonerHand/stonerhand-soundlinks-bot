@@ -268,7 +268,7 @@ def test_owner_publishes_the_collection_to_the_channel():
             bot_data={"admin_chat_id": 7, "bot_crates": {7: items}}
         ),
     )
-    query = FakeQuery()
+    FakeQuery()
     with (
         patch.dict(os.environ, {"BOT_TOKEN": "1:x"}),
         patch(
@@ -279,26 +279,27 @@ def test_owner_publishes_the_collection_to_the_channel():
             "music_links_bot.chat.bot_crate_handlers.safe_edit", new=AsyncMock()
         ) as edit,
     ):
-        asyncio.run(
-            _publish_crate(
-                query,
+        context.bot.set_message_reaction = AsyncMock()
+
+        async def send(mid, title=""):
+            q = FakeQuery()
+            q.message.message_id = mid
+            await _publish_crate(
+                q,
                 context,
                 user_id=7,
                 lang="ru",
-                title="",
+                title=title,
                 revision=crate_revision(items),
             )
-        )
-        asyncio.run(
-            _publish_crate(
-                query,
-                context,
-                user_id=7,
-                lang="ru",
-                title="",
-                revision=crate_revision(items),
-            )
-        )
+
+        async def run():
+            await send(9, "Changed")
+            context.bot.send_message.assert_not_awaited()
+            await asyncio.gather(send(10), send(11))
+            await send(10)
+
+        asyncio.run(run())
     assert context.bot.send_message.await_count == 1
     kwargs = context.bot.send_message.await_args.kwargs
     assert kwargs["chat_id"] == "@stonerhand"
@@ -365,92 +366,6 @@ def test_owner_cover_label_travels_signed_to_the_image_function():
     finally:
         set_brand_label_override(None)
     assert brand_label() == "@stonerhand"
-
-
-def test_quick_publish_posts_right_away_with_undo():
-    from unittest.mock import patch
-
-    from music_links_bot.editor.bot_quick_publish import try_quick_publish
-    from music_links_bot.state.bot_runtime import BotRuntime
-
-    draft = _published_draft(published_at=None)
-    for key in ("published_at", "published_message_id", "published_target"):
-        draft.pop(key)
-    runtime = BotRuntime()
-    session = asyncio.run(runtime.get_session(7))
-    session.quick_publish = True
-    asyncio.run(runtime.save_session(session))
-    context = _context({})
-    context.application.bot_data.update(runtime=runtime, drafts={})
-    message = SimpleNamespace(reply_text=AsyncMock())
-    sent = SimpleNamespace(message_id=91, link="https://t.me/stonerhand/91")
-    from music_links_bot.core.models import TrackMatch
-
-    with (
-        patch(
-            "music_links_bot.editor.editor_delivery._publish_draft",
-            new=AsyncMock(return_value=sent),
-        ),
-        patch(
-            "music_links_bot.state.publication_state.find_posted_record",
-            new=AsyncMock(return_value=None),
-        ),
-        patch("music_links_bot.state.publication_state.mark_posted", new=AsyncMock()),
-    ):
-        published = asyncio.run(
-            try_quick_publish(
-                message,
-                context,
-                draft_id="q1",
-                draft=draft,
-                track=TrackMatch(**draft["item"]),
-                user_id=7,
-            )
-        )
-    assert published is True
-    assert draft["published_message_id"] == 91
-    labels = [
-        b.text
-        for row in message.reply_text.await_args.kwargs["reply_markup"].inline_keyboard
-        for b in row
-    ]
-    assert "↩️ Отменить" in labels and "🔗 Открыть пост" in labels
-
-
-def test_quick_publish_never_reposts_a_release_silently():
-    from unittest.mock import patch
-
-    from music_links_bot.core.models import TrackMatch
-    from music_links_bot.editor.bot_quick_publish import try_quick_publish
-    from music_links_bot.state.bot_runtime import BotRuntime
-
-    draft = _published_draft(published_at=None)
-    runtime = BotRuntime()
-    session = asyncio.run(runtime.get_session(7))
-    session.quick_publish = True
-    asyncio.run(runtime.save_session(session))
-    context = _context({})
-    context.application.bot_data.update(runtime=runtime)
-    publish = AsyncMock()
-    with (
-        patch("music_links_bot.editor.editor_delivery._publish_draft", new=publish),
-        patch(
-            "music_links_bot.state.publication_state.find_posted_record",
-            new=AsyncMock(return_value={"date": "01.01.2026"}),
-        ),
-    ):
-        result = asyncio.run(
-            try_quick_publish(
-                SimpleNamespace(reply_text=AsyncMock()),
-                context,
-                draft_id="q1",
-                draft=draft,
-                track=TrackMatch(**draft["item"]),
-                user_id=7,
-            )
-        )
-    assert result is False
-    publish.assert_not_awaited()
 
 
 def test_channel_check_explains_missing_rights_in_plain_words():

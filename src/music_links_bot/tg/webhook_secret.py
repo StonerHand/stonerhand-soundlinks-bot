@@ -38,17 +38,3 @@ def telegram_webhook_secret() -> str:
         return configured
 
     return _derived_secret("webhook")
-
-
-def queue_worker_secret() -> str:
-    """Protect the queue worker even when CRON_SECRET was saved empty.
-
-    An explicit production secret still wins. The stable fallback uses a
-    separate purpose from Telegram's webhook secret and never exposes the bot
-    token itself.
-    """
-    configured = os.getenv("CRON_SECRET", "").strip()
-    if configured:
-        return configured
-
-    return _derived_secret("queue-worker")

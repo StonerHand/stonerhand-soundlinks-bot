@@ -42,9 +42,6 @@ def apply_shared_design(session: UserSession, defaults: object) -> None:
         raise KVUnavailableError("Invalid publication channel")
     session.default_hashtags = "off" if data.get("tags") == "off" else "auto"
     session.preferred_lang = "en" if data.get("language") == "en" else "ru"
-    session.quick_publish = False
-    session.post_style = session.inline_style = session.collection_style = "classic"
-    session.listen_mode = "link"
     session.default_preset = "cover"
     session.collection_layout = "column"
     session.collection_grouping = "none"
@@ -233,9 +230,6 @@ async def dispatch_preferences(query, context, action):
         return
     patch = {}
     if section == "reset" and action.payload == "confirm":
-        from music_links_bot.artwork.brand_settings import save_brand_label
-
-        await save_brand_label(runtime.kv, "")
         patch = {"language": "ru", "channel": "", "tags": "on", "tracklist": "on"}
     elif action.payload in {
         "tags": {"off", "on"},
@@ -244,7 +238,22 @@ async def dispatch_preferences(query, context, action):
     }.get(section, set()):
         patch = {section: action.payload}
     if patch:
-        await save_globals(data, session, patch)
+        if section == "reset":
+            from music_links_bot.artwork.brand_settings import (
+                BRAND_LABEL_KEY,
+                apply_stored_label,
+            )
+
+            if runtime.kv is not None:
+                await runtime.kv.reset_publication_settings(
+                    DESIGN_KEY, BRAND_LABEL_KEY, patch
+                )
+            else:
+                data["design_defaults"] = patch
+            apply_shared_design(session, patch)
+            apply_stored_label(None)
+        else:
+            await save_globals(data, session, patch)
         section = "open"
         lang = resolve_lang(None)
     text, keyboard = preferences_view(

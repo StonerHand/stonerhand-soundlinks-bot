@@ -20,7 +20,6 @@ from music_links_bot.core.errors import (
     BotFlowError as _BotFlowError,
 )
 from music_links_bot.core.release_preferences import (
-    card_style,
     normalize_annotations,
     normalize_release_tags,
 )
@@ -167,11 +166,6 @@ class UserSession:
     preferred_lang: str = ""
     default_preset: str = ""
     default_hashtags: str = ""
-    design_overrides: dict[str, bool] = field(default_factory=dict)
-    post_style: str = "classic"
-    inline_style: str = "classic"
-    listen_mode: str = "link"
-    collection_style: str = "classic"
     collection_layout: str = "auto"
     collection_grouping: str = "none"
     default_artwork: str = "clean"
@@ -179,7 +173,6 @@ class UserSession:
     collection_annotations: dict[str, dict[str, str]] = field(default_factory=dict)
     onboarding_seen: bool = False
     welcome_seen: bool = False
-    quick_publish: bool = False
     last_query: str = ""
     last_action: dict[str, Any] = field(default_factory=dict)
     last_collection_urls: list[str] = field(default_factory=list)
@@ -218,31 +211,6 @@ class UserSession:
                 default_hashtags=_choice(
                     payload.get("default_hashtags"), {"auto", "off"}
                 ),
-                design_overrides={
-                    k: True
-                    for k, v in payload["design_overrides"].items()
-                    if isinstance(k, str) and v is True
-                }
-                if isinstance(payload.get("design_overrides"), dict)
-                else {
-                    k: True
-                    for k, default in (
-                        ("post_style", "classic"),
-                        ("inline_style", "classic"),
-                        ("listen_mode", "link"),
-                        ("collection_style", "classic"),
-                    )
-                    if payload.get(k, default) != default
-                },
-                post_style=card_style(payload.get("post_style")),
-                inline_style=card_style(payload.get("inline_style")),
-                listen_mode=_choice(payload.get("listen_mode"), {"link", "menu"})
-                or "link",
-                collection_style=_choice(
-                    payload.get("collection_style"),
-                    {"magazine", "compact", "gallery", "classic"},
-                )
-                or "classic",
                 collection_layout=_choice(
                     payload.get("collection_layout"),
                     {"auto", "column", "compact", "numbers"},
@@ -262,7 +230,6 @@ class UserSession:
                 ),
                 onboarding_seen=bool(payload.get("onboarding_seen")),
                 welcome_seen=bool(payload.get("welcome_seen")),
-                quick_publish=bool(payload.get("quick_publish")),
                 last_query=str(payload.get("last_query") or "")[
                     :MAX_SESSION_TEXT_LENGTH
                 ],

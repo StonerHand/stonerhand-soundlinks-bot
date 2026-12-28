@@ -16,7 +16,9 @@
   <img src="assets/hero.png" width="100%" alt="A link becomes a post with artwork, tags and platform buttons">
 </p>
 
-## 3.0.0
+## 3.1.0
+
+Publishing the same collection revision from multiple menus is deduplicated per destination for 90 days in Redis. Reopen the collection after editing its title or comment. Resetting settings and the cover label is atomic in Redis.
 
 Send a link or type an artist and title. Edit the comment, tags or cover, then share the card. Only the owner can publish directly. Publishing is immediate. Check the destination in `/settings` first.
 

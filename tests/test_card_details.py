@@ -506,7 +506,11 @@ async def test_personal_inline_both_cover_paths():
 
 
 def test_old_design_version():
-    assert (
-        UserSession.from_dict({"user_id": 7, "post_style": "modern"}).post_style
-        == "minimal"
+    from music_links_bot.core.release_preferences import card_style
+
+    session = UserSession.from_dict(
+        {"user_id": 7, "post_style": "modern", "last_query": "keep"}
     )
+    assert session.last_query == "keep"
+    assert "post_style" not in session.payload()
+    assert card_style("modern") == "minimal"

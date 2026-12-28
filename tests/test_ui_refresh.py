@@ -210,10 +210,9 @@ class OwnerDesignTests(unittest.IsolatedAsyncioTestCase):
         }
         first = await runtime.get_session(7)
         other = await BotRuntime(kv).get_session(7)
-        first.inline_style = "vinyl"
-        first.design_overrides["inline_style"] = True
+        first.last_query = "first"
         await runtime.save_session(first)
-        other.inline_style = "editorial"
+        other.last_query = "second"
         with self.assertRaises(StateConflictError):
             await runtime.save_session(other)
         assert kv.values[runtime.session_key(7)]["session"]["future_field"] == "keep"

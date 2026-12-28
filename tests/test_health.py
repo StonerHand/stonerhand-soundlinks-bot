@@ -171,40 +171,6 @@ class OverallHealthTests(unittest.TestCase):
         self.assertEqual(queue, {"configured": False, "size": 0, "overdue": 0})
         self.assertEqual(metrics, {"configured": False})
 
-    def test_queue_summary_skips_corrupt_jobs(self) -> None:
-        from api.health import _summarize_queue_jobs
-
-        self.assertEqual(
-            _summarize_queue_jobs(
-                [
-                    {"publish_at": 100},
-                    {"publish_at": "broken"},
-                    {"status": "pending"},
-                    None,
-                    {"publish_at": 950},
-                ],
-                now=1000,
-            ),
-            {"configured": True, "size": 2, "overdue": 1, "uncertain": 0},
-        )
-
-    def test_queue_summary_does_not_flag_an_active_processing_lease(self) -> None:
-        from api.health import _summarize_queue_jobs
-
-        self.assertEqual(
-            _summarize_queue_jobs(
-                [
-                    {
-                        "publish_at": 100,
-                        "status": "processing",
-                        "lease_until": 1100,
-                    }
-                ],
-                now=1000,
-            ),
-            {"configured": True, "size": 1, "overdue": 0, "uncertain": 0},
-        )
-
 
 class AlertHelperTests(unittest.TestCase):
     def test_dedup_digest_is_stable_and_short(self) -> None:

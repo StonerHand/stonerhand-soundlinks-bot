@@ -53,14 +53,23 @@ async def crate_view(
     context, user_id: int, items: list, *, lang: str, title, **options
 ):
     """The collection screen with this user's share and publish buttons."""
+    owner = is_publisher(context, user_id)
+    intro = (
+        await runtime_for(context).get_collection_intro(
+            user_id, urls=crate_urls(items) or [], lang=lang
+        )
+        if owner and len(items) >= 2
+        else ""
+    )
     return render_crate(
         items,
+        intro=intro,
         lang=lang,
         title=title,
         share_query=await prepare_share_query(
             context.application.bot_data.get("kv_store"), crate_urls(items) or []
         ),
-        can_publish=is_publisher(context, user_id),
+        can_publish=owner,
         **options,
     )
 
@@ -264,6 +273,7 @@ async def _publish(tap: _CrateTap) -> None:
         lang=tap.lang,
         title=tap.title,
         revision=tap.reference,
+        items=tap.items,
     )
 
 
@@ -349,7 +359,7 @@ _CRATE_CHANGES = {
 
 
 async def _publish_crate(
-    query, context, *, user_id: int, lang: str, title: str, revision: str
+    query, context, *, user_id: int, lang: str, title: str, revision: str, items=None
 ) -> None:
     """Post the whole collection to the channel in one tap (owner only)."""
     from telegram.error import TelegramError
@@ -364,13 +374,17 @@ async def _publish_crate(
         require_valid_publication,
     )
     from music_links_bot.cards.sharing import make_channel_safe_keyboard
-    from music_links_bot.state.bot_crate import crate_revision
+    from music_links_bot.chat.crate_view import publication_revision
 
     if not is_publisher(context, user_id):
         await query.answer(get_text(lang, "ed_admin_only"), show_alert=True)
         return
-    items = await load_crate(context.application.bot_data, user_id)
-    if not items or revision != crate_revision(items):
+    if items is None:
+        items = await load_crate(context.application.bot_data, user_id)
+    intro = await runtime_for(context).get_collection_intro(
+        user_id, urls=crate_urls(items) or [], lang=lang
+    )
+    if not items or revision != publication_revision(items, title, intro):
         await query.answer(get_text(lang, "state_conflict"), show_alert=True)
         return
     if any(issue.blocking for issue in collection_issues(items)):
@@ -385,9 +399,7 @@ async def _publish_crate(
         tracks,
         context=context,
         title=title or get_text(lang, "crate_preview_title"),
-        intro_html=await runtime_for(context).get_collection_intro(
-            user_id, urls=crate_urls(items) or [], lang=lang
-        ),
+        intro_html=intro,
         include_channel_button=False,
     )
     preview = await prepare_preview(
@@ -415,12 +427,11 @@ async def _publish_crate(
     )
 
     target = channel_target(context.application.bot_data)
-    message_id = getattr(getattr(query, "message", None), "message_id", 0)
     try:
         intent = await begin_delivery(
             context,
             {
-                "editor_draft_id": f"crate-{user_id}-{message_id}-{revision}",
+                "editor_draft_id": f"crate-{user_id}-{revision}",
                 "chat_id": user_id,
             },
             target,
