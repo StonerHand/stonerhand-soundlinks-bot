@@ -8,6 +8,7 @@ from html import escape
 from telegram import InlineKeyboardMarkup
 
 from music_links_bot.cards.release_tags import release_type
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text
 from music_links_bot.core.release_preferences import (
@@ -62,10 +63,8 @@ async def handle_workspace_action(request):
                 (request.user_id, "retry_self"),
                 (target, "retry_channel"),
             ):
-                if (
-                    retry_action == "retry_channel"
-                    and request.context.application.bot_data.get("admin_chat_id")
-                    != request.user_id
+                if retry_action == "retry_channel" and not is_owner(
+                    request.context, request.user_id
                 ):
                     continue
                 receipt = await load_delivery(
@@ -100,11 +99,7 @@ async def handle_workspace_action(request):
                 InlineKeyboardMarkup(rows),
             )
             return True
-        if (
-            action == "retry_channel"
-            and request.context.application.bot_data.get("admin_chat_id")
-            != request.user_id
-        ):
+        if action == "retry_channel" and not is_owner(request.context, request.user_id):
             await request.query.answer(get_text(lang, "ed_admin_only"), show_alert=True)
             return True
         receipt = await load_delivery(request.context, request.draft_id, target)

@@ -5,10 +5,10 @@ import time
 
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.release_presentation import release_emoji
+from music_links_bot.core.url_utils import cache_key_for_url
 from music_links_bot.state.bot_storage import remember_bounded
 from music_links_bot.state.durable_state import delete_value, read_json
 from music_links_bot.state.kvstore import KVStore, KVUnavailableError
-from music_links_bot.state.publication_state import release_fingerprint
 from music_links_bot.state.state_mutations import mutate_json
 
 LOGGER = logging.getLogger(__name__)
@@ -29,17 +29,23 @@ async def record_history(
         "source_url": source_url,
         "ts": int(time.time()),
     }
-    fingerprint = release_fingerprint(track.artist, track.title)
+
+    def identity(item):
+        url = item.get("source_url")
+        return (
+            item.get("kind"),
+            cache_key_for_url(url)
+            if isinstance(url, str) and url
+            else (item.get("artist"), item.get("title")),
+        )
+
+    fingerprint = identity(entry)
 
     def prepend(previous) -> list[dict]:
         items = [
             item
             for item in (previous if isinstance(previous, list) else [])
-            if isinstance(item, dict)
-            and release_fingerprint(
-                str(item.get("artist") or ""), str(item.get("title") or "")
-            )
-            != fingerprint
+            if isinstance(item, dict) and identity(item) != fingerprint
         ]
         return [entry, *items][:MAX_HISTORY_ITEMS]
 

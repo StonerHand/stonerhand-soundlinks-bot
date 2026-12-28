@@ -6,6 +6,7 @@ from html import escape
 
 from telegram import InlineKeyboardMarkup
 
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.human_time import human_date, human_datetime
 from music_links_bot.core.i18n import get_text
 from music_links_bot.editor.bot_builder import active_card_label
@@ -82,7 +83,7 @@ async def render_drafts_view(
     ]
     queued = {}
     queue_available = True
-    if context.application.bot_data.get("admin_chat_id") == user_id:
+    if is_owner(context, user_id):
         try:
             queued = {
                 str(job.get("draft", {}).get("editor_draft_id")): job

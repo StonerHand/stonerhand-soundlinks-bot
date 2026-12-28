@@ -72,6 +72,21 @@ def _normalize_job(job: dict) -> dict | None:
         return None
     normalized = dict(job)
     normalized.setdefault("status", JOB_PENDING)
+    for field in ("publish_at", "scheduled_for", "lease_until", "attempts"):
+        if field != "publish_at" and field not in normalized:
+            continue
+        try:
+            number = int(normalized.get(field))
+            if number < 0 or (
+                field in {"publish_at", "scheduled_for"}
+                and not 0 < number < 253402214400
+            ):
+                raise ValueError
+            normalized[field] = number
+        except (ValueError, TypeError, OverflowError):
+            normalized[field] = 0
+            normalized["status"] = JOB_UNCERTAIN
+            normalized["last_failure"] = "invalid_schedule"
     if normalized["status"] not in (
         JOB_PENDING,
         JOB_PROCESSING,
@@ -88,7 +103,10 @@ def _normalize_job(job: dict) -> dict | None:
 
 
 def _sort_jobs(jobs: list[dict]) -> list[dict]:
-    return sorted(jobs, key=lambda item: int(item.get("publish_at") or 0))
+    return sorted(
+        (valid for item in jobs if (valid := _normalize_job(item))),
+        key=lambda item: item["publish_at"],
+    )
 
 
 def _draft_chat_id(job: dict) -> int | None:
@@ -298,6 +316,7 @@ async def reschedule_job(
             changed.pop("lease_until", None)
             changed.pop("delivery_started_at", None)
             changed.pop("uncertain_at", None)
+            changed.pop("last_failure", None)
             updated.append(changed)
             found = True
         return found, _sort_jobs(updated)
@@ -344,6 +363,13 @@ async def _recover_uncertain_jobs(context, *, now: int) -> list[dict]:
         recovered: list[dict] = []
         updated: list[dict] = []
         for job in jobs:
+            if job.get("last_failure") == "invalid_schedule" and not job.get(
+                "uncertain_at"
+            ):
+                changed = dict(job, uncertain_at=now)
+                updated.append(changed)
+                recovered.append(changed)
+                continue
             lease_expired = int(job.get("lease_until") or 0) <= now
             if job.get("status") != JOB_DELIVERING or not lease_expired:
                 updated.append(job)

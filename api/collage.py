@@ -138,6 +138,11 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(HTTPStatus.OK)
         self.send_header("content-type", "image/jpeg")
         self.send_header("content-length", str(len(collage)))
+        if len(images) != len(urls):
+            self.send_header("cache-control", "no-store")
+            self.end_headers()
+            self.wfile.write(collage)
+            return
         self.send_header("cache-control", "public, max-age=2592000, immutable")
         # Signed URLs never change content: let Vercel's CDN answer repeat
         # fetches (Telegram previews, inline reuse) without a cold function.

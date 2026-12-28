@@ -751,6 +751,10 @@ def arrange_card_buttons(
 
     style = card_style(style)
     rows = keyboard.inline_keyboard
+    if style == "vinyl":
+        return InlineKeyboardMarkup(
+            [row for row in rows if not (len(row) == 1 and row[0].url == CHANNEL_URL)]
+        )
     if (
         style == "classic"
         or len(rows) < 2
@@ -759,8 +763,6 @@ def arrange_card_buttons(
         or rows[1][0].url != CHANNEL_URL
     ):
         return keyboard
-    if style == "vinyl":
-        return InlineKeyboardMarkup([rows[0], *rows[2:]])
     channel = _url_button(
         "↗ Channel" if resolve_lang(None) == "en" else "↗ Канал", url=CHANNEL_URL
     )

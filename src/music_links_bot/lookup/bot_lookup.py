@@ -672,6 +672,7 @@ async def _send_nts_result(
     include_hashtags: bool,
     lang: str,
     allow_share: bool = True,
+    kv=None,
     requested_count: int | None = None,
 ) -> None:
     await _send_nts_result_impl(
@@ -685,6 +686,7 @@ async def _send_nts_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
     )
 
 
@@ -698,6 +700,7 @@ async def _send_playlist_result(
     include_hashtags: bool,
     lang: str,
     allow_share: bool = True,
+    kv=None,
     requested_count: int | None = None,
     import_id: str | None = None,
 ) -> None:
@@ -712,6 +715,7 @@ async def _send_playlist_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
         import_id=import_id,
     )
 
@@ -726,6 +730,7 @@ async def _send_artist_result(
     include_hashtags: bool,
     lang: str,
     allow_share: bool = True,
+    kv=None,
     requested_count: int | None = None,
 ) -> None:
     await _send_artist_result_impl(
@@ -739,6 +744,7 @@ async def _send_artist_result(
         lang=lang,
         allow_share=allow_share,
         requested_count=requested_count,
+        kv=kv,
     )
 
 

@@ -39,6 +39,7 @@ from music_links_bot.cards.sharing import (
     build_share_query,
     collection_result_title,
     make_channel_safe_keyboard,
+    prepare_share_query,
     track_share_url,
 )
 from music_links_bot.chat.bot_menu import (
@@ -52,6 +53,7 @@ from music_links_bot.chat.bot_ui import (
     build_error_keyboard as _build_error_keyboard_view,
 )
 from music_links_bot.core.background import quiet, run_behind
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import (
     CHANNEL_USERNAME,
     MAX_LINKS_PER_MESSAGE,
@@ -179,7 +181,6 @@ async def _send_track_draft(
     user_id: int,
     search_query: str | None = None,
 ) -> None:
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
     draft_id = secrets.token_hex(8)
     draft = new_track_draft(
         track,
@@ -187,7 +188,7 @@ async def _send_track_draft(
         lang=lang,
         prefix=user_prefix,
         search_query=search_query or "",
-        can_publish=(admin_chat_id is not None and user_id == admin_chat_id),
+        can_publish=(is_owner(context, user_id)),
     )
     # Each of these is a Redis round trip in front of the card, and none
     # depends on another: they go together.
@@ -277,13 +278,12 @@ async def _send_uploaded_audio_draft(
         if intro:
             intro = f"<blockquote>{intro}</blockquote>\n\n"
     draft_id = secrets.token_hex(8)
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
     draft = new_track_draft(
         track,
         chat_id=message.chat_id,
         lang=lang,
         prefix=intro,
-        can_publish=admin_chat_id is not None and user_id == admin_chat_id,
+        can_publish=is_owner(context, user_id),
     )
     draft["source_audio_file_id"] = str(audio.file_id)
     draft["source_audio_unique_id"] = str(audio.file_unique_id)
@@ -635,8 +635,9 @@ async def _send_track_matches(
                 ],
             ]
             if allow_share:
-                share_query = build_share_query(
-                    [track_share_url(track) or "" for track in tracks]
+                share_query = await prepare_share_query(
+                    context.application.bot_data.get("kv_store"),
+                    [track_share_url(track) or "" for track in tracks],
                 )
                 if share_query:
                     rows.append(
@@ -656,8 +657,9 @@ async def _send_track_matches(
             if allow_share:
                 collection_keyboard = add_share_button(
                     collection_keyboard,
-                    share_query=build_share_query(
-                        [track_share_url(track) or "" for track in tracks]
+                    share_query=await prepare_share_query(
+                        context.application.bot_data.get("kv_store"),
+                        [track_share_url(track) or "" for track in tracks],
                     ),
                     label=get_text(lang, "share_post"),
                 )
@@ -1285,6 +1287,7 @@ async def _deliver_lookup_bundle(
             context.bot,
             message,
             bundle.radios,
+            kv=context.application.bot_data.get("kv_store"),
             requested_count=len(request.source_urls),
             allow_share=not partial,
             **common,
@@ -1306,6 +1309,7 @@ async def _deliver_lookup_bundle(
             context.bot,
             message,
             bundle.playlists,
+            kv=context.application.bot_data.get("kv_store"),
             requested_count=len(request.source_urls),
             allow_share=not partial,
             import_id=import_id,
@@ -1317,6 +1321,7 @@ async def _deliver_lookup_bundle(
             context.bot,
             message,
             bundle.artists,
+            kv=context.application.bot_data.get("kv_store"),
             requested_count=len(request.source_urls),
             allow_share=not partial,
             **common,

@@ -5,6 +5,7 @@ import json
 from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import Application
 
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.i18n import (
     get_text,
     language_context,
@@ -116,7 +117,7 @@ def apply_preferences(draft: dict, session: UserSession) -> None:
         draft["lang"] = session.preferred_lang
     if (
         session.post_style != "classic" or session.default_preset == "cover"
-    ) and draft.get("item", {}).get("kind") in {
+    ) and draft.get("item", {}).get("kind", "song") in {
         "song",
         "album",
     }:
@@ -124,11 +125,15 @@ def apply_preferences(draft: dict, session: UserSession) -> None:
         draft["delivery_mode"] = "auto"
     elif session.default_preset:
         apply_preset(draft, session.default_preset)
+    if session.default_preset:
+        draft.pop("platforms", None)
+        draft["hashtags"] = True
+        draft["quote"] = bool(draft.get("prefix"))
     if session.default_hashtags:
         draft["hashtags"] = session.default_hashtags == "auto"
         draft.pop("custom_tags", None)
     if (
-        draft.get("item", {}).get("kind") in {"song", "album"}
+        draft.get("item", {}).get("kind", "song") in {"song", "album"}
         and draft.get("publication_mode") != "longread"
     ):
         # The signed release cover is the house style; the old "platform
@@ -387,8 +392,7 @@ async def dispatch_preferences(query, context, action) -> None:
         "appearance": ("default_preset", {"", "cover", "longread"}),
         "tags": ("default_hashtags", {"", "auto", "off"}),
     }
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
-    is_admin = admin_chat_id is not None and admin_chat_id == query.from_user.id
+    is_admin = is_owner(context, query.from_user.id)
     section = action.action
     if section in DESIGNS:
         choices[section] = (section, set(DESIGNS[section]))
@@ -401,26 +405,21 @@ async def dispatch_preferences(query, context, action) -> None:
     changed = False
     if section == "quick" and is_admin:
         session.quick_publish = not session.quick_publish
-        await runtime.save_session(session)
         changed = True
         section = "open"
     payload = action.payload or ""
+    shared_patch: dict[str, str] = {}
     reset = section == "reset" and (
         payload == "personal" or (payload == "shared" and is_admin)
     )
     if reset:
-        from music_links_bot.state.durable_state import read_json, write_json
+        from music_links_bot.state.durable_state import read_json
 
         data = context.application.bot_data
         fresh = UserSession(user_id=session.user_id)
         if payload == "shared":
             defaults = {key: getattr(fresh, key) for key in DESIGNS}
-            if runtime.kv is not None:
-                await write_json(
-                    runtime.kv, DESIGN_KEY, defaults, ttl_seconds=10 * 365 * 86400
-                )
-            else:
-                data["design_defaults"] = defaults
+            shared_patch = defaults
         else:
             defaults = (
                 await read_json(runtime.kv, DESIGN_KEY)
@@ -440,7 +439,9 @@ async def dispatch_preferences(query, context, action) -> None:
         ):
             setattr(session, key, getattr(fresh, key))
         apply_shared_design(session, defaults)
-        await runtime.save_session(session)
+        session.default_preset = "cover"
+        session.default_hashtags = "auto"
+        changed = True
         section = "open"
     origin = "crate" if payload == "crate" or payload.startswith("crate:") else ""
     if origin:
@@ -453,26 +454,36 @@ async def dispatch_preferences(query, context, action) -> None:
                 session.design_overrides[field] = True
             if field == "post_style":
                 session.default_preset = "cover"
-            if field == "default_preset" and value == "longread":
+            if field == "default_preset" and value in {"longread", ""}:
                 session.post_style = "classic"
                 session.design_overrides["post_style"] = True
             setattr(session, field, value)
-            await runtime.save_session(session)
             if section in DESIGNS and is_admin:
-                from music_links_bot.state.state_mutations import mutate_json
+                shared_patch = {field: value}
+            changed = True
+    if changed:
+        if (
+            shared_patch
+            and runtime.kv is not None
+            and hasattr(runtime.kv, "compare_set_required")
+        ):
+            await runtime.save_session(session, shared_patch=(DESIGN_KEY, shared_patch))
+        else:
+            await runtime.save_session(session)
+            if shared_patch:
+                if runtime.kv is None:
+                    context.application.bot_data.setdefault(
+                        "design_defaults", {}
+                    ).update(shared_patch)
+                else:
+                    from music_links_bot.state.state_mutations import mutate_json
 
-                if runtime.kv is not None:
                     await mutate_json(
                         runtime.kv,
                         DESIGN_KEY,
-                        lambda current: {**(current or {}), field: value},
+                        lambda current: {**(current or {}), **shared_patch},
                         ttl_seconds=10 * 365 * 86400,
                     )
-                else:
-                    context.application.bot_data.setdefault("design_defaults", {})[
-                        field
-                    ] = value
-            changed = True
     preferred_language.set(session.preferred_lang or None)
     current_presentation.set(preferences_from_session(session))
     lang = resolve_lang(query.from_user.language_code)

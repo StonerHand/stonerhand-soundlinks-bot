@@ -372,7 +372,11 @@ async def _fill_release_metadata(client, search_client, tracks):
         if (
             track.duration_ms
             and track.artist_url
-            and (track.kind == "album" or (track.album_url and track.album_title))
+            and (
+                track.track_titles
+                if track.kind == "album"
+                else (track.album_url and track.album_title)
+            )
         ):
             return
         provider = search_client if track.links.get("appleMusic") else client

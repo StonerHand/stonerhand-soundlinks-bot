@@ -25,7 +25,9 @@ async def mutate_json(kv, key, transform, *, ttl_seconds, expected_raw=UNKNOWN_R
     return value
 
 
-async def mutate_json_raw(kv, key, transform, *, ttl_seconds, expected_raw=UNKNOWN_RAW):
+async def mutate_json_raw(
+    kv, key, transform, *, ttl_seconds, expected_raw=UNKNOWN_RAW, shared_patch=None
+):
     """Like ``mutate_json`` but also return the exact raw value now stored.
 
     A caller that already read ``key`` in this request passes that raw value as
@@ -47,7 +49,13 @@ async def mutate_json_raw(kv, key, transform, *, ttl_seconds, expected_raw=UNKNO
             raise KVUnavailableError("Invalid durable state") from exc
         value = transform(previous)
         encoded = json.dumps(value, ensure_ascii=False)
-        if await compare(key, raw, encoded, ttl_seconds=ttl_seconds):
+        if await compare(
+            key,
+            raw,
+            encoded,
+            ttl_seconds=ttl_seconds,
+            **({"shared_patch": shared_patch} if shared_patch else {}),
+        ):
             return value, encoded
         raw = UNKNOWN_RAW
     raise StateConflictError("State changed repeatedly; reopen the current view")

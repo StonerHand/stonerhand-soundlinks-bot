@@ -7,6 +7,7 @@ from time import time
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
 
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import STATS_KV_KEY, channel_target
 from music_links_bot.publishing.chat_access import check_publish_access
 from music_links_bot.publishing.publish_queue import QueueStorageError, load_jobs
@@ -90,8 +91,7 @@ async def status_command(update, context) -> None:
     user = update.effective_user
     if message is None or user is None:
         return
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
-    if admin_chat_id is None or user.id != admin_chat_id:
+    if not is_owner(context, user.id):
         # The owner is whoever ADMIN_CHAT_ID names; show the ID to put there.
         await message.reply_text(
             "Эта диагностика доступна только владельцу бота "

@@ -407,7 +407,7 @@ def compose_collection_collage(
                     image_flags.append(is_video)
             except (OSError, TypeError, ValueError, Image.DecompressionBombError):
                 continue
-        if len(images) < MIN_COLLAGE_ITEMS:
+        if len(images) != len(sources) or len(images) < MIN_COLLAGE_ITEMS:
             return None
 
         try:

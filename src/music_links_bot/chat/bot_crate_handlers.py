@@ -9,9 +9,14 @@ from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
 
 from music_links_bot.artwork.collection_collage import prepare_preview
-from music_links_bot.cards.sharing import add_share_button, build_crate_share_query
+from music_links_bot.cards.sharing import (
+    add_share_button,
+    crate_urls,
+    prepare_share_query,
+)
 from music_links_bot.chat.bot_menu import runtime_for, safe_edit, update_lang
 from music_links_bot.chat.crate_view import render_crate
+from music_links_bot.core.config import is_owner as is_publisher
 from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.core.models import TrackMatch
@@ -44,18 +49,17 @@ async def crate_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=keyboard)
 
 
-def is_publisher(context, user_id: int) -> bool:
-    admin_chat_id = context.application.bot_data.get("admin_chat_id")
-    return admin_chat_id is not None and admin_chat_id == user_id
-
-
-def crate_view(context, user_id: int, items: list, *, lang: str, title, **options):
+async def crate_view(
+    context, user_id: int, items: list, *, lang: str, title, **options
+):
     """The collection screen with this user's share and publish buttons."""
     return render_crate(
         items,
         lang=lang,
         title=title,
-        share_query=build_crate_share_query(items),
+        share_query=await prepare_share_query(
+            context.application.bot_data.get("kv_store"), crate_urls(items) or []
+        ),
         can_publish=is_publisher(context, user_id),
         **options,
     )
@@ -66,7 +70,7 @@ async def load_crate_view(context, user_id: int, *, lang: str, items=None):
     if items is None:
         items = await load_crate(bot_data, user_id)
     title = await load_crate_title(bot_data, user_id)
-    return crate_view(context, user_id, items, lang=lang, title=title)
+    return await crate_view(context, user_id, items, lang=lang, title=title)
 
 
 @dataclass(slots=True)
@@ -141,7 +145,7 @@ async def dispatch_crate_action(query, context, action: CallbackAction) -> None:
 
 
 async def _show_list(tap: _CrateTap, change: _CrateChange) -> None:
-    text, keyboard = crate_view(
+    text, keyboard = await crate_view(
         tap.context,
         tap.user_id,
         change.items,
@@ -392,7 +396,28 @@ async def _publish_crate(
             requested_count=len(tracks),
         )
     )
+    from telegram.error import BadRequest, Forbidden, RetryAfter
+
+    from music_links_bot.publishing.delivery_receipts import (
+        DeliveryBlockedError,
+        begin_delivery,
+        finish_delivery,
+    )
+
     target = channel_target(context.application.bot_data)
+    message_id = getattr(getattr(query, "message", None), "message_id", 0)
+    try:
+        intent = await begin_delivery(
+            context,
+            {
+                "editor_draft_id": f"crate-{user_id}-{message_id}-{revision}",
+                "chat_id": user_id,
+            },
+            target,
+        )
+    except DeliveryBlockedError:
+        await query.answer(get_text(lang, "action_duplicate"))
+        return
     try:
         sent = await context.bot.send_message(
             chat_id=target,
@@ -403,9 +428,15 @@ async def _publish_crate(
                 preview, prefer_large_media=True
             ),
         )
-    except TelegramError:
-        await query.answer(get_text(lang, "ed_publish_failed"), show_alert=True)
+    except TelegramError as exc:
+        rejected = isinstance(exc, (BadRequest, Forbidden, RetryAfter))
+        await finish_delivery(context, intent, sent=None, confirmed_not_sent=rejected)
+        await query.answer(
+            get_text(lang, "ed_publish_failed" if rejected else "crate_uncertain"),
+            show_alert=True,
+        )
         return
+    await finish_delivery(context, intent, sent=sent, confirmed_not_sent=False)
     await query.answer(get_text(lang, "ed_published_toast"))
     from music_links_bot.state.publication_state import _message_url
 
@@ -497,7 +528,9 @@ async def _show_preview(query, context, *, user_id: int, lang: str, title: str) 
     preview_keyboard = plan.keyboard
     preview_keyboard = add_share_button(
         preview_keyboard,
-        share_query=build_crate_share_query(items),
+        share_query=await prepare_share_query(
+            context.application.bot_data.get("kv_store"), crate_urls(items) or []
+        ),
         label=get_text(lang, "share_post"),
     )
     keyboard = InlineKeyboardMarkup(

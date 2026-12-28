@@ -124,13 +124,18 @@ class _Request:
         raise AssertionError(status)
 
 
-def _serve(url: str, fetch) -> Image.Image:
+def _serve(url: str, fetch, *, partial=False) -> Image.Image:
     from api.collage import handler
 
     request = _Request(url)
     with patch("api.collage._fetch_artwork", side_effect=fetch):
         handler.do_GET(request)
     assert request.status == 200
+    if partial:
+        assert (
+            request.headers["cache-control"] == "no-store"
+            and "etag" not in request.headers
+        )
     with Image.open(io.BytesIO(request.wfile.getvalue())) as image:
         return image.convert("RGB")
 
@@ -177,6 +182,7 @@ def test_a_video_collage_that_lost_frames_stays_a_square_cover():
             lambda source: (
                 _jpeg((480, 270), (40, 40, 200)) if "/a/" in source else None
             ),
+            partial=True,
         )
     assert image.size == (1200, 1200)
 

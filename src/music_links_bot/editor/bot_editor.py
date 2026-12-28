@@ -34,6 +34,7 @@ from music_links_bot.chat.bot_ui import (
     editor_text_rows,
     editor_tools_rows,
 )
+from music_links_bot.core.config import is_owner
 from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.core.models import (
@@ -488,12 +489,8 @@ async def _handle_pending_editor_action(request: EditorActionRequest) -> bool:
 async def _open_editor_publish_confirmation(request: EditorActionRequest) -> bool:
     if request.action != "p":
         return False
-    admin_chat_id = request.context.application.bot_data.get("admin_chat_id")
-    if (
-        not request.draft.get("can_publish")
-        or not request.user_id
-        or admin_chat_id is None
-        or request.user_id != admin_chat_id
+    if not request.draft.get("can_publish") or not is_owner(
+        request.context, request.user_id
     ):
         await request.query.answer(
             get_text(request.lang, "ed_admin_only"),

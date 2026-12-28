@@ -490,7 +490,12 @@ class BotRuntime:
             scope[cache_key] = session
         return session
 
-    async def save_session(self, session: UserSession) -> None:
+    async def save_session(
+        self,
+        session: UserSession,
+        *,
+        shared_patch: tuple[str, dict[str, str]] | None = None,
+    ) -> None:
         session.updated_at = int(time())
         desired = session.payload()
         if self.kv is not None:
@@ -521,6 +526,7 @@ class BotRuntime:
                 merge,
                 ttl_seconds=SESSION_TTL_SECONDS,
                 expected_raw=session._raw,
+                shared_patch=shared_patch,
             )
             for key, value in stored["session"].items():
                 if key in desired:
