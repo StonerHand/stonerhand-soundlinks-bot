@@ -16,7 +16,9 @@
   <img src="assets/hero.png" width="100%" alt="A link becomes a post with artwork, tags and platform buttons">
 </p>
 
-## 3.1.0
+## 3.1.1
+
+Collection comments and undo state are saved with the collection. Old publish buttons refresh the menu if the destination or content changes. If Telegram does not confirm delivery, check the channel before confirming a retry.
 
 Publishing the same collection revision from multiple menus is deduplicated per destination for 90 days in Redis. Reopen the collection after editing its title or comment. Resetting settings and the cover label is atomic in Redis.
 

@@ -323,16 +323,9 @@ async def test_optional_apple_details_deadline_keeps_a_known_album():
             cancelled.set()
             raise
 
-    real_wait_for = asyncio.wait_for
-
-    # Mirrors asyncio.wait_for's signature, which it stands in for.
-    async def short_deadline(awaitable, timeout):  # noqa: ASYNC109
-        return await real_wait_for(awaitable, timeout=0.001)
-
     try:
         with (
-            patch.object(client, "_lookup_apple_candidate", slow_details),
-            patch("music_links_bot.providers.search.asyncio.wait_for", short_deadline),
+            patch.object(client, "_apple_store_lookup", slow_details),
             patch.object(
                 client._musicbrainz_client,
                 "lookup_spotify_release",

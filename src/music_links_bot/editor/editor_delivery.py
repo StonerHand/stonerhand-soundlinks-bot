@@ -44,9 +44,6 @@ from music_links_bot.state.bot_runtime import (
 from music_links_bot.state.bot_storage import (
     store_draft as _store_draft,
 )
-from music_links_bot.state.publication_state import (
-    mark_posted as _schedule_mark_posted,
-)
 from music_links_bot.tg.telegram_buttons import (
     button as InlineKeyboardButton,
 )
@@ -132,15 +129,12 @@ async def _send_editor_post_to_user(request: EditorActionRequest) -> None:
 async def _finish_editor_publish(request: EditorActionRequest, published) -> None:
     if published:
         target = channel_target(request.context.application.bot_data)
-        await _schedule_mark_posted(
-            request.context,
-            request.track,
-            message=published,
-            target=target,
-        )
         from music_links_bot.editor.bot_publish_undo import remember_publication
 
-        remember_publication(request.draft, published, target)
+        chat = getattr(published, "chat", None)
+        remember_publication(
+            request.draft, published, getattr(chat, "id", None) or target
+        )
         await _store_draft(request.context, request.draft_id, request.draft)
         await _show_editor_publish_success(request, published)
         if request.user_id:
@@ -241,7 +235,11 @@ async def _deliver_draft(context, draft, *, target, channel_style):
             brand_logo_url,
         ),
     )
-    sent = await service.deliver(draft, target=target, channel_style=channel_style)
+    sent = await service.deliver(
+        draft,
+        target=intent[1]["target"] if intent is not None else target,
+        channel_style=channel_style,
+    )
     await finish_delivery(
         context, intent, sent=sent, confirmed_not_sent=service.confirmed_not_sent
     )

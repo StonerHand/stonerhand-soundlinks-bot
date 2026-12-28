@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from html import escape
@@ -27,7 +26,6 @@ from music_links_bot.chat.privacy import delete_user_data
 from music_links_bot.core.config import is_owner as _is_owner
 from music_links_bot.core.constants import channel_target
 from music_links_bot.core.i18n import get_text, resolve_lang
-from music_links_bot.lookup.input_routing import input_prompt_markup
 from music_links_bot.state.bot_crate import load_crate
 from music_links_bot.state.bot_runtime import (
     BotRuntime,
@@ -398,16 +396,15 @@ async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 
 async def recent_view(
-    query, context: ContextTypes.DEFAULT_TYPE, *, lang: str, page: int = 0
+    query, context: ContextTypes.DEFAULT_TYPE, *, lang: str
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Search history now lives on the library search screen."""
-    del page
     user_id = query.from_user.id if query.from_user else 0
     return await render_search_view(context, user_id=user_id, lang=lang)
 
 
 async def drafts_view(
-    query, context: ContextTypes.DEFAULT_TYPE, *, lang: str, page: int = 0
+    query, context: ContextTypes.DEFAULT_TYPE, *, lang: str
 ) -> tuple[str, InlineKeyboardMarkup]:
     user_id = query.from_user.id if query.from_user else 0
     session = await runtime_for(context).get_session(user_id, lang=lang)
@@ -419,7 +416,6 @@ async def drafts_view(
         lang=lang,
         draft_ids=session.recent_draft_ids[:10],
         load_many=load_drafts,
-        page=page,
         load_draft=load_draft,
     )
 
@@ -463,13 +459,6 @@ class _MenuTap:
     @property
     def user_id(self) -> int:
         return self.query.from_user.id if self.query.from_user else 0
-
-    @property
-    def page(self) -> int:
-        try:
-            return max(0, int(self.action.payload or 0))
-        except ValueError:
-            return 0
 
     async def session(self):
         return await runtime_for(self.context).get_session(self.user_id, lang=self.lang)
@@ -543,26 +532,6 @@ async def _stats_screen(tap: _MenuTap) -> Screen | None:
 
 
 async def _library_screen(tap: _MenuTap) -> Screen:
-    """The post library, its filter and its search."""
-    session = await tap.session()
-    action, message = tap.action, tap.query.message
-    if action.action == "postsearch" and message is not None:
-        prompt = await message.reply_text(
-            get_text(tap.lang, "posts_search_prompt"),
-            reply_markup=input_prompt_markup(tap.lang),
-        )
-        session.pending_input = {
-            "kind": "library_search",
-            "created_at": int(time.time()),
-            "prompt_message_id": prompt.message_id,
-        }
-        await runtime_for(tap.context).save_session(session)
-        return await render_search_view(tap.context, user_id=tap.user_id, lang=tap.lang)
-    if action.action == "postfilter" and action.payload in _POST_FILTERS:
-        session.draft_filter = action.payload
-    elif action.action == "postsearch_clear":
-        session.draft_query = ""
-    await runtime_for(tap.context).save_session(session)
     return await drafts_view(tap.query, tap.context, lang=tap.lang)
 
 
@@ -578,6 +547,7 @@ async def _more_screen(tap: _MenuTap) -> Screen:
         await tap.session(),
         lang=tap.lang,
         is_admin=_is_owner(tap.context, tap.user_id),
+        data=tap.context.application.bot_data,
     )
 
 
@@ -600,7 +570,6 @@ async def _section_screen(tap: _MenuTap) -> Screen:
     )
 
 
-_POST_FILTERS = frozenset({"all", "draft", "scheduled", "published", "saved"})
 _SECTION_KEYS = {
     "help": MENU_HELP,
     "guide": MENU_GUIDE,
@@ -614,12 +583,8 @@ _MENU_SCREENS: dict[str, Callable[[_MenuTap], Awaitable[Screen | None]]] = {
     "postfilter": _library_screen,
     "postsearch": _library_screen,
     "postsearch_clear": _library_screen,
-    "drafts": lambda tap: drafts_view(
-        tap.query, tap.context, lang=tap.lang, page=tap.page
-    ),
-    "recent": lambda tap: recent_view(
-        tap.query, tap.context, lang=tap.lang, page=tap.page
-    ),
+    "drafts": lambda tap: drafts_view(tap.query, tap.context, lang=tap.lang),
+    "recent": lambda tap: recent_view(tap.query, tap.context, lang=tap.lang),
     "create": _create_screen,
     "more": _more_screen,
     "privacy": _privacy_screen,

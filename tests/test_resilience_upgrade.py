@@ -4,7 +4,6 @@ import asyncio
 import unittest
 from types import SimpleNamespace
 
-from music_links_bot.core.models import TrackMatch
 from music_links_bot.lookup.bot_lookup import LookupBundle, SourceStatus
 from music_links_bot.lookup.bot_lookup_flow import (
     _send_partial_lookup_status,
@@ -22,10 +21,6 @@ from music_links_bot.state.inline_storage import (
     load_inline_history,
     remember_inline_urls,
     store_cached_search,
-)
-from music_links_bot.state.publication_state import (
-    find_posted_record,
-    mark_posted,
 )
 
 
@@ -118,85 +113,6 @@ class _MemoryKV:
 
         value = self.values.get(key)
         return json.dumps(value) if value is not None else None
-
-
-class PublicationStateTests(unittest.IsolatedAsyncioTestCase):
-    def test_duplicate_identity_separates_kind_source_and_channel(self) -> None:
-        from music_links_bot.state.publication_state import publication_key
-
-        context = SimpleNamespace(application=SimpleNamespace(bot_data={}))
-        song = TrackMatch(
-            artist="Artist",
-            title="Release",
-            kind="song",
-            links={"spotify": "https://open.spotify.com/track/a?si=tracking"},
-        )
-        album = TrackMatch(
-            artist="Artist",
-            title="Release",
-            kind="album",
-            links={"spotify": "https://open.spotify.com/album/a"},
-        )
-        other_recording = TrackMatch(
-            artist="Artist",
-            title="Release",
-            links={"spotify": "https://open.spotify.com/track/b"},
-        )
-        self.assertNotEqual(
-            publication_key(context, song), publication_key(context, album)
-        )
-        self.assertNotEqual(
-            publication_key(context, song), publication_key(context, other_recording)
-        )
-        self.assertNotEqual(
-            publication_key(context, song, "first"),
-            publication_key(context, song, "second"),
-        )
-        deezer = TrackMatch(
-            artist="Artist",
-            title="Release",
-            links={"deezer": "https://deezer.com/track/a"},
-        )
-        another_deezer_recording = TrackMatch(
-            artist="Artist",
-            title="Release",
-            links={"deezer": "https://deezer.com/track/b"},
-        )
-        self.assertNotEqual(
-            publication_key(context, deezer),
-            publication_key(context, another_deezer_recording),
-        )
-        plain = TrackMatch(
-            artist="artist",
-            title="release",
-            links={"spotify": "https://open.spotify.com/track/a"},
-        )
-        self.assertEqual(
-            publication_key(context, song), publication_key(context, plain)
-        )
-
-    async def test_duplicate_record_keeps_old_post_link(self) -> None:
-        kv = _MemoryKV()
-        context = SimpleNamespace(
-            application=SimpleNamespace(bot_data={"kv_store": kv})
-        )
-        track = TrackMatch(
-            artist="Sleep",
-            title="Dragonaut",
-            links={"spotify": "https://open.spotify.com/x"},
-        )
-        message = SimpleNamespace(message_id=42)
-
-        await mark_posted(
-            context,
-            track,
-            message=message,
-            target="@stonerhand",
-        )
-        record = await find_posted_record(context, track)
-
-        self.assertEqual(record["message_id"], 42)
-        self.assertEqual(record["url"], "https://t.me/stonerhand/42")
 
 
 class InlineStorageTests(unittest.IsolatedAsyncioTestCase):

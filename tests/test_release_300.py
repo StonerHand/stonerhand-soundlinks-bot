@@ -160,7 +160,7 @@ class PublicationSettingsTests(IsolatedAsyncioTestCase):
 
         client = SearchClient()
         self.addAsyncCleanup(client.aclose)
-        result = NS()
+        result = NS(kind="album", track_titles=["First"])
 
         async def lookup(item_id, country, include_tracks):
             if country == "TR":

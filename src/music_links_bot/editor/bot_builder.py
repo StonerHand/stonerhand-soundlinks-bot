@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
 from enum import Enum
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from music_links_bot.core.constants import PLATFORM_LABELS
 from music_links_bot.core.models import TrackMatch
@@ -18,28 +16,23 @@ MAX_CRATE_TITLE_LENGTH = 72
 MAX_CUSTOM_TAGS = 5
 MAX_SELECTED_PLATFORMS = 6
 PENDING_INPUT_TTL_SECONDS = 15 * 60
-MAX_SCHEDULE_DAYS = 90
 
 
 class BuilderScreen(str, Enum):
     MAIN = "main"
     APPEARANCE = "appearance"
     TEXT = "text"
-    TOOLS = "tools"
     PLATFORMS = "platforms"
     INTRO = "intro"
     HASHTAGS = "hashtags"
     PREVIEW = "preview"
     ACTIONS = "actions"
-    SCHEDULE = "schedule"
-    TEMPLATES = "templates"
 
 
 SCREEN_ACTIONS = {
     "m": BuilderScreen.MAIN,
     "ap": BuilderScreen.APPEARANCE,
     "tx": BuilderScreen.TEXT,
-    "tools": BuilderScreen.TOOLS,
     # Style, format and artwork all live on the single "Вид" screen now; the
     # old callbacks stay valid for keyboards already sent.
     "zs": BuilderScreen.APPEARANCE,
@@ -49,9 +42,7 @@ SCREEN_ACTIONS = {
     "ht": BuilderScreen.HASHTAGS,
     "pv": BuilderScreen.PREVIEW,
     "o": BuilderScreen.ACTIONS,
-    "qs": BuilderScreen.SCHEDULE,
     "rs": BuilderScreen.APPEARANCE,
-    "tp": BuilderScreen.TEMPLATES,
 }
 
 
@@ -176,102 +167,3 @@ def remove_tags(draft: dict) -> None:
 
 def normalize_crate_title(value: str) -> str:
     return " ".join(str(value or "").split())[:MAX_CRATE_TITLE_LENGTH].strip()
-
-
-def schedule_timestamp(
-    option: str,
-    *,
-    now: datetime | None = None,
-    timezone_name: str = "Europe/Moscow",
-) -> int:
-    current = now or datetime.now(_timezone(timezone_name))
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=timezone.utc)
-    current = current.astimezone(_timezone(timezone_name))
-    if option == "q1":
-        result = current + timedelta(hours=1)
-    elif option == "q3":  # compatibility with already-sent keyboards
-        result = current + timedelta(hours=3)
-    elif option == "qe":
-        result = current.replace(hour=20, minute=0, second=0, microsecond=0)
-        if result <= current:
-            result += timedelta(days=1)
-    elif option == "qd":
-        result = (current + timedelta(days=1)).replace(
-            hour=12,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-    else:
-        raise ValueError("Unsupported schedule option")
-    return int(result.timestamp())
-
-
-def parse_schedule_datetime(
-    value: str,
-    *,
-    now: datetime | None = None,
-    timezone_name: str = "Europe/Moscow",
-) -> int | None:
-    """Parse a compact local date/time without guessing ambiguous formats.
-
-    Every form is read in the bot's time zone, whatever zone ``now`` is in.
-    """
-    zone = _timezone(timezone_name)
-    current = now or datetime.now(zone)
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=timezone.utc)
-    current = current.astimezone(zone)
-    text = str(value or "")
-    iso = re.fullmatch(r"\s*(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}:\d{2})\s*", text)
-    if iso:
-        year_, month_, day_, clock = iso.groups()
-        text = f"{day_}.{month_}.{year_} {clock}"
-    match = re.fullmatch(
-        r"\s*(?:(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?\s+)?"
-        r"([01]?\d|2[0-3]):([0-5]\d)\s*",
-        text,
-    )
-    if match is None:
-        # Natural phrases: "завтра 18:30", "пт 21:00", "через 2 часа".
-        from music_links_bot.core.human_time import parse_human_datetime
-
-        parsed = parse_human_datetime(
-            value, timezone_name=timezone_name, now=current.timestamp()
-        )
-        if parsed is None or parsed > current.timestamp() + MAX_SCHEDULE_DAYS * 86400:
-            return None
-        return int(parsed)
-    day, month, year, hour, minute = match.groups()
-    try:
-        if day is None:
-            result = current.replace(
-                hour=int(hour), minute=int(minute), second=0, microsecond=0
-            )
-            if result <= current:
-                result += timedelta(days=1)
-        else:
-            parsed_year = current.year if year is None else int(year)
-            if parsed_year < 100:
-                parsed_year += 2000
-            result = datetime(
-                parsed_year,
-                int(month),
-                int(day),
-                int(hour),
-                int(minute),
-                tzinfo=current.tzinfo,
-            )
-    except ValueError:
-        return None
-    if result <= current or result > current + timedelta(days=MAX_SCHEDULE_DAYS):
-        return None
-    return int(result.timestamp())
-
-
-def _timezone(name: str) -> ZoneInfo:
-    try:
-        return ZoneInfo(name)
-    except ZoneInfoNotFoundError:
-        return ZoneInfo("Europe/Moscow")

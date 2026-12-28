@@ -151,7 +151,12 @@ class PublicationService:
 
         self.confirmed_not_sent = False
         try:
-            sent = await self._send(draft, track, target=target)
+            sent = await self._send(
+                draft,
+                track,
+                target=target,
+                include_channel_button=False if channel_style else None,
+            )
         except Exception as exc:
             self.failure_code = (
                 "rate_limited"

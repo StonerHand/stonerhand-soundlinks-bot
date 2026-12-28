@@ -489,7 +489,6 @@ class ReleaseSettingsTests(unittest.IsolatedAsyncioTestCase):
     ):
         runtime = BotRuntime()
         session = await runtime.get_session(7)
-        session.collection_layout = "compact"
         await runtime.save_session(session)
         app = (
             Application.builder()

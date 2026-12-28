@@ -46,7 +46,8 @@ async def handle_workspace_action(request):
     from music_links_bot.editor.editor_screen import _edit_editor_message
 
     action, draft, lang = request.action, request.draft, request.lang
-    if action in {"retry_review", "retry_self", "retry_channel"}:
+    if action in {"retry_review", "retry_self", "retry_channel", "pr"}:
+        action = "retry_channel" if action == "pr" else action
         from music_links_bot.editor.bot_editor import (
             _run_locked_editor_action,
         )
@@ -76,7 +77,11 @@ async def handle_workspace_action(request):
                             button(
                                 get_text(lang, "delivery_retry_confirm"),
                                 callback_data=encode_callback(
-                                    "editor", retry_action, request.draft_id
+                                    "editor",
+                                    "pr"
+                                    if retry_action == "retry_channel"
+                                    else retry_action,
+                                    request.draft_id,
                                 ),
                                 style="danger",
                             )

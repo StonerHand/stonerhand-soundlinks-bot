@@ -163,6 +163,22 @@ class FakeTelegram(BaseRequest):
                 "first_name": "B",
                 "username": "StonerHandBot",
             }
+        elif api == "getChat":
+            result = {
+                "id": CHANNEL["id"],
+                "type": "channel",
+                "title": "StonerHand",
+                "username": "stonerhand",
+                "accent_color_id": 0,
+                "max_reaction_count": 1,
+                "accepted_gift_types": {
+                    "unlimited_gifts": False,
+                    "limited_gifts": False,
+                    "unique_gifts": False,
+                    "premium_subscription": False,
+                    "gifts_from_channels": False,
+                },
+            }
         elif api == "getChatMember":
             result = ADMIN_RIGHTS
         elif api.startswith(("send", "edit", "copy")):

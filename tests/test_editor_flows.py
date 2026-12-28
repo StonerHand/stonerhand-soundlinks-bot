@@ -148,34 +148,15 @@ class PrimaryActionTests(_EditorCase):
         self.mocks["_restore_editor_card"].assert_awaited_once_with(request)
 
 
-class NamedTemplateTests(_EditorCase):
-    async def test_applying_a_template_reopens_the_templates_screen(self) -> None:
-        self._patch("apply_named_preset", AsyncMock(return_value=True))
-
-        handled = await bot_editor._handle_named_editor_template(self._request("ta1"))
-
-        self.assertTrue(handled)
-        navigation = self.mocks["_handle_editor_navigation"].await_args.kwargs
-        self.assertEqual(navigation["action"], "tp")
-        self.assertEqual(
-            navigation["answer_text"], get_text("ru", "ed_template_applied")
-        )
-
-    async def test_a_missing_template_is_reported_as_expired(self) -> None:
-        self._patch("delete_named_preset", AsyncMock(return_value=False))
-        request = self._request("td2")
-
-        await bot_editor._handle_named_editor_template(request)
-
-        self.assertEqual(
-            request.query.answer.await_args.args[0], get_text("ru", "ed_expired")
-        )
-        self.mocks["_handle_editor_navigation"].assert_not_awaited()
-
-    async def test_other_actions_are_left_alone(self) -> None:
-        self.assertFalse(
-            await bot_editor._handle_named_editor_template(self._request("tax"))
-        )
+class RetiredButtonsTests(_EditorCase):
+    async def test_old_template_and_queue_buttons_expire(self):
+        for action in ("ta1", "td2", "tp", "tn", "lp", "q1"):
+            query = self._query()
+            await bot_editor._handle_editor_action(query, self.context, action, "d1")
+            self.assertEqual(
+                query.answer.await_args.args[0], get_text("ru", "ed_expired")
+            )
+        self.mocks["_store_draft"].assert_not_awaited()
 
 
 if __name__ == "__main__":

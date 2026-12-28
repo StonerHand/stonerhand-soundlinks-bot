@@ -9,7 +9,6 @@ from api.health import (
     evaluate_provider_metrics,
     evaluate_webhook_info,
     overall_ok,
-    overall_service_ok,
     release_info,
 )
 from music_links_bot.ops.alerts import alert_dedup_digest
@@ -22,6 +21,14 @@ class WebhookEvaluationTests(unittest.TestCase):
         )
         self.assertTrue(healthy)
         self.assertEqual(detail, "https://bot.example/api/telegram")
+
+    def test_other_webhook_host_is_unhealthy(self):
+        healthy, detail = evaluate_webhook_info(
+            {"ok": True, "result": {"url": "https://other.example/api/telegram"}},
+            expected_url="https://bot.example/api/telegram",
+        )
+        self.assertFalse(healthy)
+        self.assertIn("configured URL", detail)
 
     def test_missing_webhook_is_unhealthy(self) -> None:
         healthy, detail = evaluate_webhook_info({"ok": True, "result": {"url": ""}})
@@ -101,14 +108,11 @@ class OverallHealthTests(unittest.TestCase):
         webhook=True,
         redis_ok=True,
         redis_conf=True,
-        worker_ok=True,
-        worker_conf=True,
     ):
         return {
             "telegram": {"ok": telegram},
             "webhook": {"ok": webhook},
             "redis": {"ok": redis_ok, "configured": redis_conf},
-            "queue_worker": {"ok": worker_ok, "configured": worker_conf},
         }
 
     def test_all_green(self) -> None:
@@ -121,24 +125,6 @@ class OverallHealthTests(unittest.TestCase):
     def test_unconfigured_redis_does_not_fail_health(self) -> None:
         self.assertTrue(overall_ok(self._checks(redis_ok=False, redis_conf=False)))
         self.assertFalse(overall_ok(self._checks(redis_ok=False, redis_conf=True)))
-
-    def test_configured_queue_worker_is_critical(self) -> None:
-        self.assertFalse(overall_ok(self._checks(worker_ok=False)))
-        self.assertTrue(overall_ok(self._checks(worker_ok=False, worker_conf=False)))
-
-    def test_overdue_queue_fails_whole_service_health(self) -> None:
-        self.assertTrue(
-            overall_service_ok(
-                self._checks(),
-                {"configured": True, "overdue": 0},
-            )
-        )
-        self.assertFalse(
-            overall_service_ok(
-                self._checks(),
-                {"configured": True, "overdue": 1},
-            )
-        )
 
     def test_release_info_identifies_deployed_build(self) -> None:
         import os
@@ -165,10 +151,9 @@ class OverallHealthTests(unittest.TestCase):
         from api.health import _storage_snapshot
 
         with patch.dict(os.environ, {}, clear=True):
-            redis, queue, metrics = _storage_snapshot()
+            redis, metrics = _storage_snapshot()
 
         self.assertEqual(redis["configured"], False)
-        self.assertEqual(queue, {"configured": False, "size": 0, "overdue": 0})
         self.assertEqual(metrics, {"configured": False})
 
 

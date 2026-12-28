@@ -151,7 +151,6 @@ class TrackDraft(TypedDict, total=False):
     source_audio_unique_id: str
     source_audio_duration: int
     platforms: list[str]
-    channel_template_applied: bool
     in_crate: bool
     crate_count: int
     deleted_at: int
@@ -165,9 +164,6 @@ class TrackDraft(TypedDict, total=False):
     intro_length: int
     intro_limit: int
     intro_truncated: bool
-    last_template_available: bool
-    last_template_applied: bool
-    last_template: dict[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
@@ -295,13 +291,13 @@ def normalize_track_draft(value: object) -> TrackDraft | None:
     draft["intro_length"] = max(0, _safe_int(value.get("intro_length")))
     draft["intro_limit"] = max(0, _safe_int(value.get("intro_limit")))
     draft["intro_truncated"] = bool(value.get("intro_truncated", False))
-    draft["last_template_available"] = bool(value.get("last_template_available", False))
-    draft["last_template_applied"] = bool(value.get("last_template_applied", False))
-    last_template = value.get("last_template")
-    if isinstance(last_template, dict):
-        draft["last_template"] = dict(last_template)
-    else:
-        draft.pop("last_template", None)
+    for field in (
+        "last_template",
+        "last_template_available",
+        "last_template_applied",
+        "channel_template_applied",
+    ):
+        draft.pop(field, None)
     platforms = value.get("platforms")
     if isinstance(platforms, list):
         selected = [

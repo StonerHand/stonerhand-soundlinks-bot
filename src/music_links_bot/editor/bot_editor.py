@@ -28,9 +28,7 @@ from music_links_bot.chat.bot_ui import (
     editor_intro_rows as _editor_intro_rows,
     editor_overflow_rows as _editor_overflow_rows,
     editor_platform_rows as _editor_platform_rows,
-    editor_template_rows as _editor_template_rows,
     editor_text_rows,
-    editor_tools_rows,
 )
 from music_links_bot.core.i18n import get_text, resolve_lang
 from music_links_bot.core.models import (
@@ -47,7 +45,6 @@ from music_links_bot.editor.bot_editor_state import (
     apply_setting_action as _apply_editor_setting,
     draft_owned_by as _draft_owned_by,
     remember_draft as _remember_session_draft,
-    remember_setting_state,
     restore_setting_state,
 )
 from music_links_bot.editor.bot_release_settings import apply_release_setting
@@ -74,15 +71,7 @@ from music_links_bot.lookup.bot_progress import (
     adopt_progress_message as _adopt_progress_message,
 )
 from music_links_bot.lookup.input_routing import input_prompt_markup
-from music_links_bot.publishing.channel_templates import (
-    apply_template,
-)
 from music_links_bot.publishing.publication_preflight import validate_publication
-from music_links_bot.publishing.publication_presets import (
-    apply_named_preset,
-    delete_named_preset,
-    load_presets,
-)
 from music_links_bot.state.bot_crate import (
     crate_contains_item,
     load_crate,
@@ -109,7 +98,6 @@ DRAFT_UNDO_SECONDS = 15
 _SIMPLE_EDITOR_SCREENS = {
     BuilderScreen.APPEARANCE: ("ed_appearance_title", editor_appearance_rows),
     BuilderScreen.TEXT: ("ed_text_title", editor_text_rows),
-    BuilderScreen.TOOLS: ("ed_tools_title", editor_tools_rows),
     BuilderScreen.INTRO: ("ed_intro_title", _editor_intro_rows),
     BuilderScreen.HASHTAGS: ("ed_hashtags_title", _editor_hashtag_rows),
 }
@@ -127,7 +115,6 @@ _PENDING_EDITOR_INPUTS = {
     "ti": "intro",
     "hi": "hashtags",
     "ci": "cover",
-    "tn": "template_name",
 }
 
 
@@ -136,11 +123,15 @@ async def editor_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     parsed = decode_callback(query.data if query else None)
     if query is None or parsed is None or parsed.scope != "editor":
         return
+    from music_links_bot.tg.update_execution import current_execution
+
     callback_id = str(
         getattr(query, "id", "")
         or hashlib.sha256((query.data or "").encode()).hexdigest()
     )
-    if not await _runtime(context).claim_callback(callback_id):
+    if current_execution.get() is None and not await _runtime(context).claim_callback(
+        callback_id
+    ):
         lang = resolve_lang(query.from_user.language_code if query.from_user else None)
         await query.answer(get_text(lang, "action_duplicate"))
         return
@@ -223,13 +214,6 @@ async def _handle_editor_navigation(
             show_alert=not bool(sent),
         )
         return True
-    elif screen == BuilderScreen.TEMPLATES:
-        presets = await load_presets(
-            context, query.from_user.id if query.from_user else 0
-        )
-        text, _ = _render_track_draft(draft, context, draft_id=None)
-        text = f"{get_text(lang, 'ed_templates_title')}\n\n{text}"
-        keyboard = InlineKeyboardMarkup(_editor_template_rows(draft_id, draft, presets))
     elif action == "b":
         text, keyboard = _render_track_draft(draft, context, draft_id=draft_id)
     else:
@@ -297,36 +281,6 @@ async def _handle_editor_lifecycle(
 
 async def _save_editor_settings(request: EditorActionRequest) -> None:
     await _store_draft(request.context, request.draft_id, request.draft)
-
-
-async def _apply_last_editor_template(request: EditorActionRequest) -> bool:
-    if request.action != "lp":
-        return False
-    template = request.draft.get("last_template")
-    if not isinstance(template, dict) or not apply_template(request.draft, template):
-        await request.query.answer(
-            get_text(request.lang, "ed_expired"),
-            show_alert=True,
-        )
-        return True
-    request.draft["last_template_applied"] = True
-    await _store_draft(request.context, request.draft_id, request.draft)
-    await request.query.answer(get_text(request.lang, "ed_last_template_applied"))
-    text, keyboard = _render_track_draft(
-        request.draft,
-        request.context,
-        draft_id=request.draft_id,
-        settings=True,
-        show_status=True,
-    )
-    await _edit_editor_message(
-        request.query,
-        request.context,
-        request.draft,
-        text,
-        keyboard,
-    )
-    return True
 
 
 async def _reject_failed_editor_preflight(request: EditorActionRequest) -> bool:
@@ -402,46 +356,6 @@ async def _handle_editor_shortcut(request: EditorActionRequest) -> bool:
         draft=request.draft,
         lang=request.lang,
         answer_text=get_text(request.lang, "settings_saved"),
-    )
-    return True
-
-
-async def _handle_named_editor_template(request: EditorActionRequest) -> bool:
-    action = request.action
-    if not (action.startswith(("ta", "td")) and action[2:].isdigit()):
-        return False
-    index = int(action[2:])
-    if action.startswith("ta"):
-        remember_setting_state(request.draft)
-        changed = await apply_named_preset(
-            request.context,
-            request.user_id,
-            index,
-            request.draft,
-        )
-        answer_key = "ed_template_applied"
-    else:
-        changed = await delete_named_preset(
-            request.context,
-            request.user_id,
-            index,
-        )
-        answer_key = "ed_template_deleted"
-    if not changed:
-        await request.query.answer(
-            get_text(request.lang, "ed_expired"),
-            show_alert=True,
-        )
-        return True
-    await _store_draft(request.context, request.draft_id, request.draft)
-    await _handle_editor_navigation(
-        request.query,
-        request.context,
-        action="tp",
-        draft_id=request.draft_id,
-        draft=request.draft,
-        lang=request.lang,
-        answer_text=get_text(request.lang, answer_key),
     )
     return True
 
@@ -539,13 +453,16 @@ async def _finish_editor_setting(request: EditorActionRequest) -> None:
 async def _handle_editor_action(query, context, action: str, draft_id: str) -> None:
     user_lang = resolve_lang(query.from_user.language_code if query.from_user else None)
     revision = None
+    destination = ""
     if "~" in draft_id:
         draft_id, raw_revision = draft_id.rsplit("~", 1)
+        raw_revision, _, destination = raw_revision.partition(".")
         if not raw_revision.isdigit() or len(raw_revision) > 10:
             await query.answer(get_text(user_lang, "ed_expired"), show_alert=True)
             return
         revision = int(raw_revision)
-    if action.startswith("q") or action in {
+    if action.startswith(("q", "ta", "td")) or action in {
+        "lp",
         "sv",
         "ap",
         "ls",
@@ -570,7 +487,17 @@ async def _handle_editor_action(query, context, action: str, draft_id: str) -> N
     if draft.get("deleted_at") and action != "du":
         await query.answer(get_text(lang, "ed_deleted_recovery"), show_alert=True)
         return
-    if (
+    from music_links_bot.chat.bot_ui import channel_button_version
+    from music_links_bot.core.constants import channel_target
+
+    changed_target = action in {
+        "pc",
+        "pr",
+        "retry_channel",
+    } and destination != channel_button_version(
+        channel_target(context.application.bot_data)
+    )
+    if changed_target or (
         revision is not None
         and revision != int(draft.get("revision") or 0)
         and action not in {"b", "m", "pv", "ap", "hs", "ls", "why_tags"}
@@ -620,11 +547,9 @@ async def _handle_editor_action(query, context, action: str, draft_id: str) -> N
     for handler in (
         handle_workspace_action,
         handle_unpublish,
-        _apply_last_editor_template,
         _reject_failed_editor_preflight,
         _handle_release_setting,
         _handle_editor_shortcut,
-        _handle_named_editor_template,
         _handle_pending_editor_action,
         _run_locked_editor_action,
         _handle_editor_delivery_setting,
@@ -650,9 +575,7 @@ async def _start_pending_editor_input(
     prompt_key = {
         "intro": "ed_intro_prompt",
         "hashtags": "ed_tags_prompt",
-        "schedule": "schedule_prompt",
         "cover": "ed_cover_prompt",
-        "template_name": "ed_template_prompt",
     }[kind]
     prompt_text = get_text(lang, prompt_key)
     if kind == "intro" and draft is not None:

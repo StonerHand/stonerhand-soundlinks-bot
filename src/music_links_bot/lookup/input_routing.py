@@ -64,8 +64,6 @@ async def guard_input(update, context, *, text):
             "crate_comment",
             "crate_note",
             "crate_section",
-            "template_name",
-            "schedule",
         }
         or not urls
         or explicit_reply

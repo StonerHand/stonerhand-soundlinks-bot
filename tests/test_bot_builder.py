@@ -1,6 +1,5 @@
 import unittest
 from dataclasses import asdict
-from datetime import datetime, timezone
 from html import unescape
 
 from music_links_bot.chat.bot_ui import (
@@ -14,9 +13,7 @@ from music_links_bot.editor.bot_builder import (
     builder_screen,
     normalize_crate_title,
     parse_custom_tags,
-    parse_schedule_datetime,
     remove_tags,
-    schedule_timestamp,
     select_all_platforms,
     select_preset,
     selected_platforms,
@@ -98,33 +95,7 @@ class BuilderJourneyTests(unittest.TestCase):
         )
         self.assertEqual(selected_platforms({}, track, ["appleMusic"]), [])
 
-    def test_schedule_and_telegram_limits_are_deterministic(self) -> None:
-        now = datetime(2026, 8, 10, 10, 0, tzinfo=timezone.utc)
-        self.assertEqual(schedule_timestamp("q1", now=now), int(now.timestamp()) + 3600)
-        evening = schedule_timestamp(
-            "qe",
-            timezone_name="UTC",
-            now=datetime(2026, 8, 10, 19, 0, tzinfo=timezone.utc),
-        )
-        self.assertEqual(
-            evening, int(datetime(2026, 8, 10, 20, 0, tzinfo=timezone.utc).timestamp())
-        )
-        moscow_evening = schedule_timestamp(
-            "qe",
-            timezone_name="Europe/Moscow",
-            now=datetime(2026, 8, 10, 19, 0, tzinfo=timezone.utc),
-        )
-        self.assertEqual(
-            moscow_evening,
-            int(datetime(2026, 8, 11, 17, 0, tzinfo=timezone.utc).timestamp()),
-        )
-        local_now = datetime(2026, 8, 10, 18, 0, tzinfo=timezone.utc)
-        custom = parse_schedule_datetime(
-            "15.08 19:30", now=local_now, timezone_name="UTC"
-        )
-        self.assertEqual(
-            custom, int(datetime(2026, 8, 15, 19, 30, tzinfo=timezone.utc).timestamp())
-        )
+    def test_telegram_caption_limit(self) -> None:
         limited = fit_telegram_html("<b>" + "<&" * 5000 + "</b>", 1024)
         self.assertLessEqual(telegram_text_length(unescape(limited)), 1024)
         self.assertTrue(limited.endswith("…"))
@@ -143,12 +114,6 @@ class BuilderJourneyTests(unittest.TestCase):
         malformed = fit_telegram_html("<b>Sleep — Dragonaut", 100)
         self.assertNotIn("<b>", malformed)
         self.assertEqual(malformed, "Sleep — Dragonaut")
-
-    def test_custom_schedule_is_bounded_to_operational_queue_window(self) -> None:
-        now = datetime(2026, 8, 10, 10, 0, tzinfo=timezone.utc)
-
-        self.assertIsNotNone(parse_schedule_datetime("01.09.2026 12:00", now=now))
-        self.assertIsNone(parse_schedule_datetime("01.12.2026 12:00", now=now))
 
     def test_session_keeps_native_input_state(self) -> None:
         session = UserSession.from_dict(

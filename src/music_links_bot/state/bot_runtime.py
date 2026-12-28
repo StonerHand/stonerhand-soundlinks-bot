@@ -164,10 +164,7 @@ class UserSession:
     user_id: int
     lang: str = "ru"
     preferred_lang: str = ""
-    default_preset: str = ""
     default_hashtags: str = ""
-    collection_layout: str = "auto"
-    collection_grouping: str = "none"
     default_artwork: str = "clean"
     release_tags: dict[str, list[str]] = field(default_factory=dict)
     collection_annotations: dict[str, dict[str, str]] = field(default_factory=dict)
@@ -181,8 +178,6 @@ class UserSession:
     active_draft_id: str = ""
     recent_draft_ids: list[str] = field(default_factory=list)
     saved_draft_ids: list[str] = field(default_factory=list)
-    draft_filter: str = "all"
-    draft_query: str = ""
     home_chat_id: int | None = None
     home_message_id: int | None = None
     updated_at: int = field(default_factory=lambda: int(time()))
@@ -205,21 +200,9 @@ class UserSession:
                 user_id=int(payload["user_id"]),
                 lang=str(payload.get("lang") or "ru"),
                 preferred_lang=_choice(payload.get("preferred_lang"), {"ru", "en"}),
-                default_preset=_choice(
-                    payload.get("default_preset"), {"minimal", "cover", "longread"}
-                ),
                 default_hashtags=_choice(
                     payload.get("default_hashtags"), {"auto", "off"}
                 ),
-                collection_layout=_choice(
-                    payload.get("collection_layout"),
-                    {"auto", "column", "compact", "numbers"},
-                )
-                or "auto",
-                collection_grouping=_choice(
-                    payload.get("collection_grouping"), {"none", "artist", "album"}
-                )
-                or "none",
                 default_artwork=_choice(
                     payload.get("default_artwork"), {"native", "clean"}
                 )
@@ -264,12 +247,6 @@ class UserSession:
                     )
                     if isinstance(v, str)
                 ][:30],
-                draft_filter=_choice(
-                    payload.get("draft_filter"),
-                    {"all", "draft", "scheduled", "published", "saved"},
-                )
-                or "all",
-                draft_query=str(payload.get("draft_query") or "")[:100],
                 home_chat_id=_optional_int(payload.get("home_chat_id")),
                 home_message_id=_optional_int(payload.get("home_message_id")),
                 updated_at=int(payload.get("updated_at") or time()),
@@ -300,11 +277,8 @@ def _normalize_pending_input(value: object) -> dict[str, Any]:
         "crate_comment",
         "crate_note",
         "crate_section",
-        "schedule",
         "replace_source",
         "cover",
-        "template_name",
-        "library_search",
         "brand_label",
         "channel_target",
         "collection_links",
@@ -328,6 +302,8 @@ def _normalize_pending_input(value: object) -> dict[str, Any]:
         key = str(value.get("release_key") or "")
         if len(key) == 24:
             result["release_key"] = key
+    if kind == "crate_comment" and isinstance(value.get("crate_revision"), str):
+        result["crate_revision"] = value["crate_revision"][:16]
     if "draft_revision" in value:
         result["draft_revision"] = max(0, int(value.get("draft_revision") or 0))
     if kind == "collection_replace":
@@ -582,9 +558,7 @@ class BotRuntime:
                 isinstance(payload, dict)
                 and _normalize_collection_urls(payload.get("urls")) == normalized
             ):
-                intro = _normalize_collection_intro_html(payload.get("intro_html"))
-                if intro:
-                    return intro
+                return _normalize_collection_intro_html(payload.get("intro_html"))
         session = await self.get_session(user_id, lang=lang)
         if session.last_collection_urls != normalized:
             return ""

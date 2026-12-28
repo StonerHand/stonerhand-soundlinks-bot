@@ -50,6 +50,7 @@ from music_links_bot.cards.sharing import (
     track_share_url,
 )
 from music_links_bot.chat.inline_feedback import remember_results
+from music_links_bot.core.background import run_behind
 from music_links_bot.core.constants import (
     DRAFT_SHARE_PREFIX,
     INLINE_EXAMPLE_QUERY,
@@ -81,7 +82,7 @@ from music_links_bot.publishing.rich_publications import (
     rich_api_unavailable,
     rich_messages_enabled,
 )
-from music_links_bot.state.bot_crate import load_crate, load_crate_title
+from music_links_bot.state.bot_crate import load_crate
 from music_links_bot.state.inline_storage import (
     load_cached_search,
     load_inline_history,
@@ -333,7 +334,11 @@ async def inline_query_handler(
         )
         return
 
-    await remember_results(context.application.bot_data, results)
+    run_behind(
+        context.application.bot_data,
+        remember_results(context.application.bot_data, results),
+        what="Inline statistics",
+    )
     try:
         answer_kwargs = {
             "cache_time": 0,
@@ -372,7 +377,11 @@ async def inline_query_handler(
                 await _answer_inline_hint(inline_query, _failure_hint(lang, str(exc)))
                 return
             if classic_results:
-                await remember_results(context.application.bot_data, classic_results)
+                run_behind(
+                    context.application.bot_data,
+                    remember_results(context.application.bot_data, classic_results),
+                    what="Inline statistics",
+                )
                 try:
                     await inline_query.answer(
                         classic_results,
@@ -501,7 +510,11 @@ async def _answer_inline_collection(
             get_text(lang, "inline_hint_collection_incomplete"),
         )
         return
-    await remember_results(context.application.bot_data, [result])
+    run_behind(
+        context.application.bot_data,
+        remember_results(context.application.bot_data, [result]),
+        what="Inline statistics",
+    )
     try:
         await inline_query.answer(
             [result],
@@ -527,7 +540,11 @@ async def _answer_inline_collection(
                 user_id=user_id,
             )
             if classic_result is not None:
-                await remember_results(context.application.bot_data, [classic_result])
+                run_behind(
+                    context.application.bot_data,
+                    remember_results(context.application.bot_data, [classic_result]),
+                    what="Inline statistics",
+                )
                 try:
                     await inline_query.answer(
                         [classic_result],
@@ -972,8 +989,12 @@ async def _build_inline_collection_result(
     )
     intro_html = ""
     collection_name = None
+    crate_intro = None
     if user_id > 0:
-        entries = await load_crate(context.application.bot_data, user_id)
+        from music_links_bot.state.bot_crate import load_crate_snapshot
+
+        record, title = await load_crate_snapshot(context.application.bot_data, user_id)
+        entries = record["items"]
         crate_sources: list[str | None] = []
         for entry in entries:
             try:
@@ -988,12 +1009,13 @@ async def _build_inline_collection_result(
             and [cache_key_for_url(url or "") for url in crate_sources]
             == [cache_key_for_url(url) for url in source_urls]
         ):
-            collection_name = await load_crate_title(
-                context.application.bot_data, user_id
-            )
+            collection_name = title
+            crate_intro = record.get("intro", "")
     runtime = context.application.bot_data.get("runtime")
     get_collection_intro = getattr(runtime, "get_collection_intro", None)
-    if user_id > 0 and callable(get_collection_intro):
+    if crate_intro is not None:
+        intro_html = crate_intro
+    elif user_id > 0 and callable(get_collection_intro):
         intro_html = await get_collection_intro(
             user_id,
             urls=source_urls,

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from music_links_bot.core.human_time import human_datetime, parse_human_datetime
+from music_links_bot.core.human_time import human_datetime
 
 MSK = ZoneInfo("Europe/Moscow")
 # Wednesday 12 August 2026, 10:00 Moscow time.
@@ -39,47 +39,6 @@ def test_human_datetime_in_english():
         human_datetime(at(13, 12), timezone_name="Europe/Moscow", lang="en", now=NOW)
         == "tomorrow 12:00"
     )
-
-
-@pytest.mark.parametrize(
-    "text,expected",
-    [
-        ("21:00", at(12, 21)),
-        ("9:30", at(13, 9, 30)),  # already passed today → tomorrow
-        ("завтра 18:30", at(13, 18, 30)),
-        ("Завтра в 18:30", at(13, 18, 30)),
-        ("сегодня 23:15", at(12, 23, 15)),
-        ("пт 21:00", at(14, 21)),
-        ("в пятницу 21:00", at(14, 21)),
-        ("ср 09:00", at(19, 9)),  # this Wednesday already passed → next week
-        ("fri 21:00", at(14, 21)),
-        ("15.08 19:30", at(15, 19, 30)),
-        ("через 2 часа", NOW + 2 * 3600),
-        ("через час", NOW + 3600),
-        ("через 30 минут", NOW + 1800),
-        ("in 3 hours", NOW + 3 * 3600),
-    ],
-)
-def test_parse_human_datetime_understands_natural_phrases(text, expected):
-    assert parse_human_datetime(text, timezone_name="Europe/Moscow", now=NOW) == (
-        expected
-    )
-
-
-@pytest.mark.parametrize(
-    "text",
-    ["", "когда-нибудь", "25:00", "сегодня 09:00", "31.02 10:00", "через 0 часов"],
-)
-def test_parse_human_datetime_rejects_nonsense_and_the_past(text):
-    assert parse_human_datetime(text, timezone_name="Europe/Moscow", now=NOW) is None
-
-
-def test_schedule_input_accepts_natural_time_but_keeps_the_horizon():
-    from music_links_bot.editor.bot_builder import parse_schedule_datetime
-
-    now = datetime.fromtimestamp(NOW, MSK)
-    assert parse_schedule_datetime("завтра 18:30", now=now) == int(at(13, 18, 30))
-    assert parse_schedule_datetime("через 400 дней", now=now) is None
 
 
 class FakeQuery:
@@ -258,7 +217,7 @@ def test_owner_publishes_the_collection_to_the_channel():
     from unittest.mock import patch
 
     from music_links_bot.chat.bot_crate_handlers import _publish_crate
-    from music_links_bot.state.bot_crate import crate_revision
+    from music_links_bot.chat.crate_view import publication_revision
 
     items = _crate_items()
     sent = SimpleNamespace(message_id=77)
@@ -271,10 +230,6 @@ def test_owner_publishes_the_collection_to_the_channel():
     FakeQuery()
     with (
         patch.dict(os.environ, {"BOT_TOKEN": "1:x"}),
-        patch(
-            "music_links_bot.chat.bot_crate_handlers.load_crate",
-            new=AsyncMock(return_value=items),
-        ),
         patch(
             "music_links_bot.chat.bot_crate_handlers.safe_edit", new=AsyncMock()
         ) as edit,
@@ -290,7 +245,9 @@ def test_owner_publishes_the_collection_to_the_channel():
                 user_id=7,
                 lang="ru",
                 title=title,
-                revision=crate_revision(items),
+                revision=publication_revision(
+                    items, "", "", target="@stonerhand", lang="ru"
+                ),
             )
 
         async def run():
@@ -304,7 +261,8 @@ def test_owner_publishes_the_collection_to_the_channel():
     kwargs = context.bot.send_message.await_args.kwargs
     assert kwargs["chat_id"] == "@stonerhand"
     assert "Dragonaut" in kwargs["text"] and "Gardenia" in kwargs["text"]
-    assert "Подборка опубликована" in edit.await_args.args[1]
+    assert any("Подборка опубликована" in call.args[1] for call in edit.await_args_list)
+    assert "уже отправлен" in edit.await_args.args[1]
 
 
 def test_only_the_owner_can_publish_a_collection():

@@ -114,6 +114,7 @@ async def _show_action_busy(query, lang: str) -> None:
 
 def _editor_message(context, draft: dict, text: str, keyboard) -> dict:
     from music_links_bot.chat.bot_ui import version_editor_keyboard
+    from music_links_bot.core.constants import channel_target
 
     track = TrackMatch(**draft["item"])
     return {
@@ -123,7 +124,13 @@ def _editor_message(context, draft: dict, text: str, keyboard) -> dict:
             editor_preview_url(draft, track, context),
             prefer_large_media=bool(draft.get("large_preview")),
         ),
-        "reply_markup": version_editor_keyboard(keyboard, draft),
+        "reply_markup": version_editor_keyboard(
+            keyboard,
+            draft,
+            target=channel_target(
+                getattr(getattr(context, "application", None), "bot_data", {})
+            ),
+        ),
     }
 
 

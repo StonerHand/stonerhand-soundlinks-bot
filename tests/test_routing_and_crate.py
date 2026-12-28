@@ -56,7 +56,8 @@ class CallbackRoutingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unknown_action_is_answered_and_dropped(self) -> None:
         query = await self._route(encode_callback("menu", "no-such-action"))
-        query.answer.assert_awaited_once_with()
+        query.answer.assert_awaited_once()
+        self.assertTrue(query.answer.await_args.kwargs["show_alert"])
 
     async def test_repeated_tap_is_answered_as_duplicate(self) -> None:
         query = await self._route(

@@ -14,10 +14,6 @@ from music_links_bot.editor.bot_editor import (
 from music_links_bot.lookup.bot_lookup_flow import (
     _consume_pending_input,
 )
-from music_links_bot.publishing.channel_templates import (
-    load_channel_template,
-    save_channel_template,
-)
 from music_links_bot.state.bot_runtime import (
     BotRuntime,
     decode_callback,
@@ -42,8 +38,6 @@ class SimplifiedEditorJourneys(unittest.IsolatedAsyncioTestCase):
         context.application.bot_data["runtime"] = BotRuntime(kv)
         draft = draft_for()
         await store_draft(context, "post", draft)
-        await save_channel_template(context, "user:7", draft)
-        before = await load_channel_template(context, "user:7")
         query = query_for()
         query.message.message_id = 20
         query.message.reply_text = AsyncMock(
@@ -78,7 +72,6 @@ class SimplifiedEditorJourneys(unittest.IsolatedAsyncioTestCase):
         assert await _consume_pending_input(update, restarted)
         stored = await load_draft(restarted, "post")
         assert "Моя заметка" in stored["prefix"]
-        assert await load_channel_template(restarted, "user:7") == before
         assert not (await BotRuntime(kv).get_session(7)).pending_input
         restored = restarted.bot.edit_message_text.call_args.kwargs
         assert restored["message_id"] == 20
@@ -89,11 +82,8 @@ class SimplifiedEditorJourneys(unittest.IsolatedAsyncioTestCase):
         context = context_for()
         draft = draft_for()
         await store_draft(context, "post", draft)
-        await save_channel_template(context, "user:7", draft)
-        before = await load_channel_template(context, "user:7")
         for action in ("z0", "hn", "u"):
             await _handle_editor_action(query_for(), context, action, "post")
-            assert await load_channel_template(context, "user:7") == before
         stored = await load_draft(context, "post")
         assert stored["preset"] == "minimal"
         assert stored["hashtags"]
