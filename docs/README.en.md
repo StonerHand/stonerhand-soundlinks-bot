@@ -22,7 +22,7 @@ Publishing the same collection revision from multiple menus is deduplicated per 
 
 Send a link or type an artist and title. Edit the comment, tags or cover, then share the card. Only the owner can publish directly. Publishing is immediate. Check the destination in `/settings` first.
 
-The owner controls the channel, signature, language, hashtags and album tracklist. New posts use one design with a 5% signature. The listening button opens Song.link, Album.link or a verified source. Use `/crate` for 2–12 releases with a collage, numbered list and one button per release. Recent posts shows up to ten drafts.
+The owner controls the channel, signature, language, hashtags and album tracklist. New posts use one design with a 3.75% signature. The listening button opens Song.link, Album.link or a verified source. Use `/crate` for 2–12 releases with a collage, numbered list and one button per release. Recent posts shows up to ten drafts.
 
 Scheduled delivery has been retired. Disable old QStash schedules. Review archived jobs in `queue:v1` before rolling back to 2.x.
 
