@@ -617,10 +617,16 @@ async def _build_inline_result(
     share_label = get_text(lang, "share_post")
 
     if is_spotify_artist_url(source_url):
-        artists = await bot_lookup._lookup_artists(
-            bot_data["artist_client"],
-            [source_url],
-        )
+        from music_links_bot.providers.artist import ArtistLookupError
+
+        try:
+            artists = await bot_lookup._lookup_artists(
+                bot_data["artist_client"], [source_url]
+            )
+        except ArtistLookupError as exc:
+            raise track_lookup.LookupFailure("provider_unavailable") from exc
+        if not artists:
+            return None
         artist = artists[0]
         return _inline_article(
             source_url,

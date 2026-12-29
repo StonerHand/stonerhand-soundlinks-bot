@@ -49,6 +49,8 @@ class MusicBrainzClient:
             ttl_seconds=MUSICBRAINZ_MISS_TTL_SECONDS
         )
         self._inflight: dict[str, asyncio.Task[str | None]] = {}
+        self._failures: TTLCache[bool] = TTLCache(ttl_seconds=30)
+        self._deezer_tracks: TTLCache[str] = TTLCache(ttl_seconds=3600)
         self._request_lock = asyncio.Lock()
         self._last_request_at = 0.0
 
@@ -80,17 +82,26 @@ class MusicBrainzClient:
         if self._miss_cache.get(cache_key):
             return None
 
-        return await shared(
-            self._inflight,
-            cache_key,
-            lambda: self._lookup_and_cache(
-                cache_key=cache_key,
-                artist=artist,
-                title=title,
-                entity_type=entity_type,
-                expected_spotify_type=expected_spotify_type,
-            ),
-        )
+        if self._failures.get(cache_key):
+            raise MusicBrainzLookupError("Recent metadata lookup failed.")
+
+        async def resolve() -> str | None:
+            try:
+                return await self._lookup_and_cache(
+                    cache_key=cache_key,
+                    artist=artist,
+                    title=title,
+                    entity_type=entity_type,
+                    expected_spotify_type=expected_spotify_type,
+                )
+            except (MusicBrainzLookupError, TimeoutError):
+                self._failures.set(cache_key, True)
+                raise
+
+        return await shared(self._inflight, cache_key, resolve)
+
+    def deezer_track(self, artist: str, title: str) -> str | None:
+        return self._deezer_tracks.get(f"{match_key(artist)}:{match_key(title)}")
 
     async def _lookup_and_cache(
         self,
@@ -142,7 +153,7 @@ class MusicBrainzClient:
         return spotify_url
 
     async def _lookup_exact_isrc(self, *, artist: str, title: str) -> str | None:
-        query = f'artist:"{artist}" track:"{title}"'
+        query = f"{artist} {title}"
         try:
             response = await self._deezer_client.get(
                 "/search",
@@ -152,11 +163,25 @@ class MusicBrainzClient:
             payload = response.json()
         except (httpx.HTTPError, ValueError):
             return None
-        return _extract_exact_deezer_isrc(
-            payload,
-            artist=artist,
-            title=title,
-        )
+        isrc = _extract_exact_deezer_isrc(payload, artist=artist, title=title)
+        if isrc:
+            matches = [
+                row
+                for row in payload["data"]
+                if isinstance(row, dict)
+                and type(row.get("id")) is int
+                and row["id"] > 0
+                and match_key(row.get("title")) == match_key(title)
+                and isinstance(row.get("artist"), dict)
+                and match_key(row["artist"].get("name")) == match_key(artist)
+            ]
+            if len(matches) == 1 and matches[0].get("isrc") == isrc:
+                track_id = matches[0]["id"]
+                self._deezer_tracks.set(
+                    f"{match_key(artist)}:{match_key(title)}",
+                    f"https://www.deezer.com/track/{track_id}",
+                )
+        return isrc
 
     async def _find_exact_entity_id(
         self,

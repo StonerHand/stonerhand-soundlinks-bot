@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 
@@ -34,6 +34,16 @@ def release_identity(url: str) -> tuple[str, str, str] | None:
     parsed = urlparse(url)
     host = normalize_host(parsed.hostname)
     path = parsed.path.rstrip("/")
+    if parsed.netloc == "podcasts.apple.com":
+        show = re.fullmatch(r"/(?:[a-z]{2}/)?podcast/(?:[^/]+/)?id([0-9]+)", path)
+        episodes = parse_qs(parsed.query, keep_blank_values=True).get("i", [])
+        if not show or (
+            episodes and (len(episodes) != 1 or not episodes[0].isdecimal())
+        ):
+            return None
+        if episodes:
+            return ("applePodcasts", "episode", show[1] + ":" + episodes[0])
+        return ("applePodcasts", "show", show[1])
     if host in {"tidal.com", "listen.tidal.com"}:
         match = re.fullmatch(
             r"/(?:browse/)?(track|album)/(?:[A-Za-z0-9_-]+/)?(\d+)", path
@@ -120,10 +130,39 @@ class PublicReleaseClient:
             else:
                 raise PublicReleaseError("Too many public release redirects")
             match = parse_public_release(url, response.text)
+            if (
+                expected[:2] == ("applePodcasts", "show")
+                and match.artist == "Apple Podcasts"
+            ):
+                await self._podcast_author(match, expected[2], url)
         except httpx.HTTPError as exc:
             raise PublicReleaseError("Public release metadata is unavailable") from exc
         self._cache.set(key, match)
         return match
+
+    async def _podcast_author(self, match: TrackMatch, show_id: str, url: str) -> None:
+        country = urlparse(url).path.split("/")[1]
+        try:
+            response = await self._client.get(
+                "https://itunes.apple.com/lookup",
+                params={
+                    "id": show_id,
+                    "country": country if len(country) == 2 else "us",
+                },
+                timeout=1.5,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError):
+            return
+        rows = payload.get("results") if isinstance(payload, dict) else None
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict) and str(row.get("collectionId")) == show_id:
+                    author = row.get("artistName")
+                    if isinstance(author, str) and author.strip():
+                        match.artist = author.strip()
+                        return
 
 
 def parse_public_release(source_url: str, html: str) -> TrackMatch:
@@ -150,7 +189,11 @@ def parse_public_release(source_url: str, html: str) -> TrackMatch:
         )
     if release_identity(urljoin(source_url, canonical)) != identity or not canonical:
         raise PublicReleaseError("Page does not identify this release")
-    expected_type = "MusicAlbum" if kind == "album" else "MusicRecording"
+    expected_type = {
+        "album": "MusicAlbum",
+        "show": "CreativeWorkSeries",
+        "episode": "PodcastEpisode",
+    }.get(kind, "MusicRecording")
     schema = next(
         (
             x
@@ -175,7 +218,17 @@ def parse_public_release(source_url: str, html: str) -> TrackMatch:
             and entry["name"].strip()
         )
     )
-    if platform == "yandexMusic":
+    if platform == "applePodcasts":
+        if not schema:
+            raise PublicReleaseError("Missing podcast metadata")
+        series = schema.get("partOfSeries")
+        author = schema.get("productionCompany") or schema.get("author")
+        if isinstance(author, dict):
+            author = author.get("name")
+        artist = author or (series.get("name") if isinstance(series, dict) else None)
+        artist = artist or "Apple Podcasts"
+        year = str(schema.get("datePublished") or "")[:4]
+    elif platform == "yandexMusic":
         description = parser.meta.get("og:description", "").split(" • ")
         expected_labels = {"Альбом", "Album"} if kind == "album" else {"Трек", "Track"}
         if len(description) < 2 or description[1] not in expected_labels:
@@ -222,7 +275,13 @@ def parse_public_release(source_url: str, html: str) -> TrackMatch:
         title=title.strip(),
         artist=artist.strip(),
         links={platform: cache_key_for_url(source_url)},
-        kind="album" if kind == "album" else "song",
+        kind="podcast"
+        if platform == "applePodcasts"
+        else "album"
+        if kind == "album"
+        else "song",
+        release_format=kind if platform == "applePodcasts" else None,
+        hub_unavailable=kind == "episode",
         thumbnail_url=cover,
         release_year=year if len(year) == 4 and year.isdigit() else None,
         album_title=album.get("name")

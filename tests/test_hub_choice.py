@@ -1,6 +1,7 @@
 import asyncio
 
 import httpx
+import pytest
 
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.providers.hub_choice import HubChoice
@@ -46,12 +47,13 @@ def test_regional_merge_rejects_another_edition():
         assert SonglinkClient._merge_matches(None, [first, other]).links == first.links
 
 
-def test_missing_hub_uses_a_direct_destination():
+@pytest.mark.parametrize("status", [404, 410, 451])
+def test_missing_hub_uses_a_direct_destination(status):
     from music_links_bot.cards.keyboards import _build_link_keyboard
 
     async def run():
         async with httpx.AsyncClient(
-            transport=httpx.MockTransport(lambda req: httpx.Response(404))
+            transport=httpx.MockTransport(lambda req: httpx.Response(status))
         ) as client:
             song = TrackMatch("X", "Y", {"spotify": "https://open.spotify.com/track/1"})
             await HubChoice(client).choose(song, None)

@@ -102,7 +102,7 @@ class HubChoice:
                     timeout=1.0,
                     headers={"Accept": "text/html"},
                 ) as response:
-                    if response.status_code in {404, 410}:
+                    if response.status_code in {404, 410, 451}:
                         return (0, 0)
                     if response.status_code != 200:
                         return None

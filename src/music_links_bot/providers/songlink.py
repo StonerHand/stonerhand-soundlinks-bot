@@ -16,6 +16,7 @@ from music_links_bot.core.metadata_cleaning import (
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.single_flight import cancel_all, shared
 from music_links_bot.core.url_utils import (
+    apple_podcasts_url_type,
     cache_key_for_url,
     is_platform_destination_url,
 )
@@ -128,7 +129,7 @@ class SonglinkClient:
         # The anonymous v1-alpha.1 API now rejects requests. Without an
         # explicitly configured legacy key, avoid four guaranteed 401s and go
         # directly to the verified Spotify/provider-specific fallback chain.
-        if not self._api_key:
+        if not self._api_key or apple_podcasts_url_type(source_url):
             try:
                 match = await self._lookup_provider_release(source_url)
             except (SpotifyLookupError, DeezerLookupError, PublicReleaseError) as exc:
@@ -270,6 +271,9 @@ class SonglinkClient:
             response = await self._client.get("/links", params=params)
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in {401, 403}:
+                self._api_key = None
+                raise SonglinkError("Song.link API access denied.") from exc
             if _is_transient_status(exc.response.status_code):
                 raise SonglinkError("Song.link is unavailable right now.") from exc
 

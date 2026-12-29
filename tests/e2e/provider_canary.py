@@ -5,10 +5,14 @@ from __future__ import annotations
 import asyncio
 import sys
 
+import httpx
+
+from music_links_bot.core.constants import HTTP_HEADERS
 from music_links_bot.lookup.track_lookup import (
     _lookup_tracks,
 )
 from music_links_bot.providers.apple_radio import AppleRadioClient
+from music_links_bot.providers.hub_choice import Destinations
 from music_links_bot.providers.musicbrainz import MusicBrainzClient
 from music_links_bot.providers.nts import NTSClient
 from music_links_bot.providers.playlist import PlaylistClient
@@ -43,6 +47,22 @@ DISNEY_FILM = (
 async def verify() -> list[str]:
     """Return concise provider failures; an empty list means all contracts hold."""
     failures: list[str] = []
+    async with httpx.AsyncClient(headers=HTTP_HEADERS, timeout=10) as http:
+        for page in (
+            "https://song.link/s/4cOdK2wGLETKBW3PvgPWqT",
+            "https://album.link/i/1400943582",
+        ):
+            try:
+                response = await http.get(page)
+                response.raise_for_status()
+                destinations = Destinations()
+                destinations.feed(response.text)
+                if not destinations.services:
+                    failures.append(f"{page}: no streaming destinations")
+                else:
+                    print(page, sorted(destinations.services), flush=True)
+            except (httpx.HTTPError, ValueError) as exc:
+                failures.append(f"{page}: {type(exc).__name__}")
     spotify = SpotifyClient(timeout=10)
     soundcloud = SoundCloudClient(timeout=10)
     youtube = YouTubeClient(timeout=10)
@@ -98,7 +118,17 @@ async def verify() -> list[str]:
             enriched = (
                 await search.lookup_release_fallback(exact.url) if exact else None
             )
-            if exact is None or enriched is None or "spotify" not in enriched.links:
+            if (
+                exact is None
+                or enriched is None
+                or not enriched.links.get("appleMusic")
+                or not (
+                    enriched.links.get("spotify")
+                    == "https://open.spotify.com/track/7Ca5yTC81P0AtRnNKHKzwJ"
+                    or enriched.links.get("deezer")
+                    == "https://www.deezer.com/track/778484"
+                )
+            ):
                 failures.append(
                     "text search did not produce the exact enriched release"
                 )
