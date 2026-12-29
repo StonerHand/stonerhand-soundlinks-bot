@@ -201,42 +201,42 @@ SCREENS = {
 
 STYLE = """
 *{box-sizing:border-box}
-html,body{margin:0;width:420px;height:860px;background:#0e1621;overflow:hidden}
+html,body{margin:0;width:420px;height:860px;background:linear-gradient(145deg,#173e39,#101417 60%);overflow:hidden}
 body{display:flex;flex-direction:column;color:#fff;-webkit-font-smoothing:antialiased;
   font:17px/1.32 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif}
-header{height:68px;flex:none;background:#17212b;display:flex;align-items:center;
+header{height:68px;flex:none;background:#101417;display:flex;align-items:center;
   gap:12px;padding:0 16px}
 header img{width:40px;height:40px;border-radius:50%}
 header b{display:block;font-size:17px;font-weight:600}
 header span{display:block;font-size:13px;color:#7d8b99}
-main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;
+main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;
   padding:0 12px 12px}
 .incoming{align-self:flex-end;max-width:262px;margin-bottom:6px;background:#2b5278;
   border-radius:16px 16px 6px 16px;padding:8px 12px;font-size:15px;white-space:pre-line}
 .incoming a{color:#8fc7ff}
-.reaction{align-self:flex-end;margin-bottom:10px;background:#223544;border-radius:12px;
+.reaction{align-self:flex-end;margin-bottom:10px;background:#29353a;border-radius:12px;
   padding:1px 8px;font-size:13px}
 .incoming,.reaction,.card,.rows{flex:none}
-.card{background:#182533;border-radius:16px 16px 16px 6px;overflow:hidden}
+.card{background:#20282d;border-radius:16px 16px 16px 6px;overflow:hidden}
 .narrow{width:310px}
 .card img{display:block;width:100%}
 .text{padding:12px 14px 2px;font-size:15px}
 .text p{margin:0 0 9px}
 .text b{font-weight:600}
-blockquote{margin:0 0 10px;padding:6px 10px;background:#203346;
-  border-left:3px solid #6ab3f3;border-radius:4px}
+blockquote{margin:0 0 10px;padding:6px 10px;background:#173936;
+  border-left:3px solid #51f0bc;border-radius:4px}
 .text code{font:14px ui-monospace,"SF Mono",Menlo,monospace;color:#12e2b0}
 .text a{color:inherit;text-decoration:none}
-.tag{color:#6ab2f2}
+.tag{color:#51f0bc}
 .muted{color:#aab8c5}
 .views{padding:0 14px 8px;text-align:right;font-size:12px;color:#6d7f8f}
 .rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .narrow + .rows{width:310px}
 .row{display:flex;gap:6px}
-.button{flex:1;min-width:0;height:42px;border-radius:10px;background:#223544;
+.button{flex:1;min-width:0;height:42px;border-radius:10px;background:#29353a;
   display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
-.primary{background:#5464d5}
+.primary{background:#51f0bc;color:#101417}
 footer{flex:none;height:64px;padding:10px 14px}
 footer div{height:44px;border-radius:22px;background:#0a1018;color:#6d7f8f;
   display:flex;align-items:center;padding:0 16px;font-size:15px}
@@ -296,6 +296,7 @@ def page(screen: Screen) -> str:
 def fingerprint(screen: Screen) -> str:
     """What a picture shows; it changes whenever the bot's output does."""
     shown = [
+        STYLE,
         screen.title,
         screen.subtitle,
         screen.art,
