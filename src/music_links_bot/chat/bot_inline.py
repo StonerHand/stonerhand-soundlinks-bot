@@ -82,7 +82,6 @@ from music_links_bot.publishing.rich_publications import (
     rich_api_unavailable,
     rich_messages_enabled,
 )
-from music_links_bot.state.bot_crate import load_crate
 from music_links_bot.state.inline_storage import (
     load_cached_search,
     load_inline_history,
@@ -972,13 +971,16 @@ async def _build_inline_collection_result(
         context.application.bot_data,
         source_urls,
     )
-    if user_id > 0 and not bundle.is_complete_for(source_urls):
-        bundle = await _recover_collection_from_crate(
-            bundle,
-            source_urls,
-            bot_data=context.application.bot_data,
-            user_id=user_id,
-        )
+    from music_links_bot.state.bot_crate import load_crate_snapshot
+
+    record, title = (
+        await load_crate_snapshot(context.application.bot_data, user_id)
+        if user_id > 0
+        else ({"items": []}, "")
+    )
+    entries = record["items"]
+    if entries and not bundle.is_complete_for(source_urls):
+        bundle = _recover_collection_from_crate(bundle, source_urls, entries)
     if bundle.item_count == 0:
         if bundle.statuses:
             raise track_lookup.LookupFailure(bundle.statuses[0].reason)
@@ -991,10 +993,6 @@ async def _build_inline_collection_result(
     collection_name = None
     crate_intro = None
     if user_id > 0:
-        from music_links_bot.state.bot_crate import load_crate_snapshot
-
-        record, title = await load_crate_snapshot(context.application.bot_data, user_id)
-        entries = record["items"]
         crate_sources: list[str | None] = []
         for entry in entries:
             try:
@@ -1054,15 +1052,10 @@ async def _build_inline_collection_result(
     )
 
 
-async def _recover_collection_from_crate(
-    bundle: LookupBundle,
-    source_urls: list[str],
-    *,
-    bot_data: dict,
-    user_id: int,
+def _recover_collection_from_crate(
+    bundle: LookupBundle, source_urls: list[str], items: list[dict]
 ) -> LookupBundle:
-    """Recover transiently missing tracks from the owner's durable collection."""
-    items = await load_crate(bot_data, user_id)
+    """Recover transiently missing tracks from the owner's collection snapshot."""
     crate_tracks: list[TrackMatch] = []
     for entry in items:
         item = entry.get("item") if isinstance(entry, dict) else None

@@ -1508,9 +1508,17 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
             ]
         }
 
-        with patch(
-            "music_links_bot.chat.bot_inline.bot_lookup.resolve_sources",
-            AsyncMock(return_value=partial),
+        from music_links_bot.state.bot_crate import load_crate_snapshot
+
+        with (
+            patch(
+                "music_links_bot.chat.bot_inline.bot_lookup.resolve_sources",
+                AsyncMock(return_value=partial),
+            ),
+            patch(
+                "music_links_bot.state.bot_crate.load_crate_snapshot",
+                wraps=load_crate_snapshot,
+            ) as snapshot,
         ):
             result = await _build_inline_collection_result(
                 urls,
@@ -1519,6 +1527,7 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
                 user_id=77,
             )
 
+        snapshot.assert_awaited_once_with(context.application.bot_data, 77)
         self.assertIsNotNone(result)
         assert result is not None
         self.assertEqual(result.title, "Подборка · 4 релиза")

@@ -15,9 +15,9 @@ from music_links_bot.state.bot_crate import (
     load_crate,
     load_crate_title,
     move_crate_item,
-    pop_crate_item,
-    restore_crate_item,
+    remove_with_undo,
     save_crate_title,
+    undo_crate_edit,
 )
 from music_links_bot.state.bot_runtime import (
     BotRuntime,
@@ -472,17 +472,12 @@ class BotCrateTests(unittest.IsolatedAsyncioTestCase):
 
         items = await move_crate_item(bot_data, 7, 1, -1)
         self.assertEqual(items[0]["draft_id"], "d2")
-        items, _ = await pop_crate_item(bot_data, 7, 0)
+        items, _ = await remove_with_undo(bot_data, 7, 0)
         self.assertEqual([item["draft_id"] for item in items], ["d1"])
         self.assertEqual(len(await load_crate(bot_data, 7)), 1)
 
-        items, restored = await restore_crate_item(
-            bot_data,
-            7,
-            index=0,
-            entry={"draft_id": "d2", "item": second},
-        )
-        self.assertTrue(restored)
+        items, index = await undo_crate_edit(bot_data, 7)
+        self.assertEqual(index, 0)
         self.assertEqual([item["draft_id"] for item in items], ["d2", "d1"])
 
     async def test_batch_add_dedupes_and_persists_once(self) -> None:

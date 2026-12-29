@@ -16,7 +16,9 @@
   <img src="assets/hero.png" width="100%" alt="A link becomes a post with artwork, tags and platform buttons">
 </p>
 
-## 3.1.1
+## 3.1.2
+
+Repeated publish taps check the delivery status before preparing the collage. Inline uses the same collection snapshot to recover missing items and restore its title and comment.
 
 Collection comments and undo state are saved with the collection. Old publish buttons refresh the menu if the destination or content changes. If Telegram does not confirm delivery, check the channel before confirming a retry.
 
