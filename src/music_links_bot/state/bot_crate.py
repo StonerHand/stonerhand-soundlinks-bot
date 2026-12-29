@@ -322,53 +322,6 @@ async def move_crate_item(bot_data, user_id, index, direction):
     return (await edit_crate(bot_data, user_id, move))[0]
 
 
-async def pop_crate_item(bot_data, user_id, reference):
-    def remove(items):
-        index = item_index(items, reference)
-        return (index, items.pop(index)) if 0 <= index < len(items) else (-1, None)
-
-    return await edit_crate(bot_data, user_id, remove)
-
-
-async def restore_crate_item(bot_data, user_id, *, index, entry):
-    def restore(items):
-        item = entry.get("item") if isinstance(entry, dict) else None
-        if (
-            not isinstance(item, dict)
-            or len(items) >= MAX_CRATE_ITEMS
-            or crate_contains_item(items, item)
-        ):
-            return False
-        items.insert(max(0, min(index, len(items))), deepcopy(entry))
-        return True
-
-    return await edit_crate(bot_data, user_id, restore)
-
-
-async def clear_crate_items(bot_data, user_id, expected):
-    def clear(items):
-        if not expected or crate_revision(items) != expected:
-            raise StateConflictError("Collection changed after confirmation was shown")
-        previous = list(items)
-        items.clear()
-        return previous
-
-    return await edit_crate(bot_data, user_id, clear)
-
-
-async def restore_crate_items(bot_data, user_id, entries):
-    def restore(items):
-        additions = [
-            e for e in entries if not crate_contains_item(items, e.get("item") or {})
-        ]
-        if len(items) + len(additions) > MAX_CRATE_ITEMS:
-            return False
-        items[:0] = deepcopy(additions)
-        return bool(additions)
-
-    return await edit_crate(bot_data, user_id, restore)
-
-
 def _fingerprint(item: dict[str, Any]) -> str:
     links = item.get("links")
     first_url = next(iter(links.values()), "") if isinstance(links, dict) else ""

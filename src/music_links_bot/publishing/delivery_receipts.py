@@ -187,10 +187,10 @@ async def finish_delivery(context, intent, *, sent, confirmed_not_sent):
 
     kv = context.application.bot_data.get("kv_store")
     if kv:
-        await mutate_json(kv, key, finish, ttl_seconds=RECEIPT_TTL_SECONDS)
-    else:
-        receipts = context.application.bot_data.setdefault("delivery_receipts", {})
-        receipts[key] = finish(receipts.get(key))
+        return await mutate_json(kv, key, finish, ttl_seconds=RECEIPT_TTL_SECONDS)
+    receipts = context.application.bot_data.setdefault("delivery_receipts", {})
+    receipts[key] = finish(receipts.get(key))
+    return receipts[key]
 
 
 async def forget_delivery(context, draft_id, target, *, legacy_alias=None):

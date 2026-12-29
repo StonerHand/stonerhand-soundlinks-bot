@@ -17,14 +17,14 @@ from music_links_bot.publishing.delivery_receipts import (
 )
 from music_links_bot.state.bot_crate import (
     add_to_crate,
-    clear_crate_items,
+    clear_with_undo,
     crate_item_key,
     crate_revision,
     load_crate,
     move_crate_item,
-    pop_crate_item,
+    remove_with_undo,
     replace_crate_item,
-    restore_crate_items,
+    undo_crate_edit,
 )
 from music_links_bot.state.bot_runtime import BotRuntime
 from music_links_bot.state.bot_storage import load_draft, load_drafts, store_draft
@@ -197,8 +197,8 @@ class Release119StateTests(unittest.IsolatedAsyncioTestCase):
         entries = await load_crate(data, 7)
         selected = crate_item_key(entries[1])
         await move_crate_item(data, 7, selected, -1)
-        _, (_, removed) = await pop_crate_item(data, 7, selected)
-        self.assertEqual(removed["item"]["title"], "1")
+        _, index = await remove_with_undo(data, 7, selected)
+        self.assertEqual(index, 0)
         self.assertEqual(
             [e["item"]["title"] for e in await load_crate(data, 7)], ["0", "2"]
         )
@@ -208,16 +208,16 @@ class Release119StateTests(unittest.IsolatedAsyncioTestCase):
         before = crate_revision([])
         await add_to_crate(data, 7, draft_id="a", item={"title": "A"})
         with self.assertRaises(StateConflictError):
-            await clear_crate_items(data, 7, before)
+            await clear_with_undo(data, 7, before)
         self.assertEqual(len(await load_crate(data, 7)), 1)
 
     async def test_undo_clear_keeps_newly_added_items(self):
         data = ctx(RedisModel()).application.bot_data
+        old, _ = await add_to_crate(data, 7, draft_id="old", item={"title": "Old"})
+        await clear_with_undo(data, 7, crate_revision(old))
         await add_to_crate(data, 7, draft_id="new", item={"title": "New"})
-        items, restored = await restore_crate_items(
-            data, 7, [{"draft_id": "old", "item": {"title": "Old"}}]
-        )
-        self.assertTrue(restored)
+        items, index = await undo_crate_edit(data, 7)
+        self.assertEqual(index, 0)
         self.assertEqual([e["item"]["title"] for e in items], ["Old", "New"])
 
     async def test_replacement_preserves_position_and_rejects_removed_item(self):

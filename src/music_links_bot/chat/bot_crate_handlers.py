@@ -409,6 +409,22 @@ async def _publish_crate(
     if any(issue.blocking for issue in collection_issues(items)):
         await query.answer(get_text(lang, "crate_fix_first"), show_alert=True)
         return
+    from music_links_bot.publishing.delivery_receipts import (
+        DeliveryBlockedError,
+        begin_delivery,
+        finish_delivery,
+        load_delivery,
+    )
+
+    draft_id = f"crate-{user_id}-{collection_delivery_id(items, title, intro)}"
+    if retry and (not attempt.isascii() or not attempt.isdigit() or len(attempt) > 8):
+        await query.answer(get_text(lang, "state_conflict"), show_alert=True)
+        return
+    if not retry:
+        receipt = await load_delivery(context, draft_id, target)
+        if receipt and receipt.get("status") in {"sending", "uncertain", "sent"}:
+            await _show_crate_delivery(query, lang, revision, receipt)
+            return
     tracks = [
         TrackMatch(**{"links": {}, **entry["item"]})
         for entry in items
@@ -437,17 +453,6 @@ async def _publish_crate(
             requested_count=len(tracks),
         )
     )
-    from music_links_bot.publishing.delivery_receipts import (
-        DeliveryBlockedError,
-        begin_delivery,
-        finish_delivery,
-        load_delivery,
-    )
-
-    draft_id = f"crate-{user_id}-{collection_delivery_id(items, title, intro)}"
-    if retry and (not attempt.isascii() or not attempt.isdigit() or len(attempt) > 8):
-        await query.answer(get_text(lang, "state_conflict"), show_alert=True)
-        return
     try:
         intent = await begin_delivery(
             context,
@@ -470,15 +475,15 @@ async def _publish_crate(
         )
     except TelegramError as exc:
         rejected = isinstance(exc, (BadRequest, Forbidden, RetryAfter))
-        await finish_delivery(context, intent, sent=None, confirmed_not_sent=rejected)
+        receipt = await finish_delivery(
+            context, intent, sent=None, confirmed_not_sent=rejected
+        )
         if rejected:
             await query.answer(get_text(lang, "ed_publish_failed"), show_alert=True)
+        elif receipt is None:
+            await query.answer(get_text(lang, "crate_uncertain"), show_alert=True)
         else:
-            receipt = await load_delivery(context, draft_id, target)
-            if receipt is None:
-                await query.answer(get_text(lang, "crate_uncertain"), show_alert=True)
-            else:
-                await _show_crate_delivery(query, lang, revision, receipt)
+            await _show_crate_delivery(query, lang, revision, receipt)
         return
     await finish_delivery(context, intent, sent=sent, confirmed_not_sent=False)
     await query.answer(get_text(lang, "ed_published_toast"))

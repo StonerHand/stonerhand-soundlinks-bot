@@ -130,6 +130,47 @@ class AuditDeliveryTests(IsolatedAsyncioTestCase):
             channel.id,
         )
 
+    async def test_parallel_crate_publish_sends_once_and_later_tap_skips_preview(self):
+        other = context_for(kv_store=self.kv)
+        send = AsyncMock(return_value=NS(message_id=7))
+        for context in (self.ctx, other):
+            context.bot.send_message = send
+            context.bot.set_message_reaction = AsyncMock()
+
+        # Both fresh taps pass the fast check before either claims delivery.
+        both_ready = asyncio.Event()
+        previews = 0
+
+        async def preview(*args, **kwargs):
+            nonlocal previews
+            previews += 1
+            if previews == 2:
+                both_ready.set()
+            await asyncio.wait_for(both_ready.wait(), timeout=2)
+
+        async def tap(context):
+            await _publish_crate(
+                FakeQuery(),
+                context,
+                user_id=7,
+                lang="ru",
+                title="",
+                revision=publication_revision(
+                    self.items, "", "", target="@stonerhand", lang="ru"
+                ),
+                items=self.items,
+            )
+
+        with (
+            patch("music_links_bot.chat.bot_crate_handlers.prepare_preview", preview),
+            patch("music_links_bot.chat.bot_crate_handlers.safe_edit", AsyncMock()),
+        ):
+            await asyncio.gather(tap(self.ctx), tap(other))
+            await tap(other)
+
+        send.assert_awaited_once()
+        self.assertEqual(previews, 2)
+
     async def test_crate_retry_requires_current_receipt_and_matching_button(self):
         context = self.ctx
         context.bot.send_message = AsyncMock(side_effect=[TimedOut(), NS(message_id=7)])
