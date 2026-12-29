@@ -9,11 +9,12 @@ from telegram.ext import Application
 
 from music_links_bot.core.draft_model import new_track_draft
 from music_links_bot.core.models import TrackMatch
-from music_links_bot.state.bot_crate import add_to_crate, load_crate, save_crate
+from music_links_bot.state.bot_crate import add_to_crate, load_crate
 from music_links_bot.state.bot_runtime import BotRuntime
 from music_links_bot.state.bot_storage import delete_draft, load_draft, store_draft
 from music_links_bot.state.durable_state import state_scope
 from music_links_bot.state.kvstore import KVStore, KVUnavailableError
+from tests.crate_fixtures import save_crate
 
 
 class SharedStore:
@@ -248,7 +249,7 @@ class FinalReleaseStateTests(unittest.IsolatedAsyncioTestCase):
         for operation in (
             lambda: store_draft(context(kv), "card", draft()),
             lambda: runtime.save_session(session),
-            lambda: save_crate({"kv_store": kv}, 7, []),
+            lambda: add_to_crate({"kv_store": kv}, 7, draft_id="card", item=draft()),
         ):
             with self.assertRaises(KVUnavailableError):
                 await operation()

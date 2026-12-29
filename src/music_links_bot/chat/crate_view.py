@@ -134,12 +134,6 @@ def _crate_button(lang: str):
     return cb
 
 
-def _prefs_button(lang: str, key: str, action: str):
-    return button(
-        get_text(lang, key), callback_data=encode_callback("prefs", action, "crate")
-    )
-
-
 def _home_button(lang: str):
     return button(
         get_text(lang, "home_back"), callback_data=encode_callback("menu", "start")

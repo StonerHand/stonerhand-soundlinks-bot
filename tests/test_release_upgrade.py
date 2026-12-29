@@ -62,9 +62,10 @@ from music_links_bot.publishing.rich_publications import (
     build_rich_collection_html,
     build_rich_inline_card_html,
 )
-from music_links_bot.state.bot_crate import save_crate, save_crate_title
+from music_links_bot.state.bot_crate import save_crate_title
 from music_links_bot.state.bot_runtime import BotRuntime, UserSession
 from music_links_bot.state.bot_storage import load_draft, store_draft
+from tests.crate_fixtures import save_crate
 
 
 def track(index=1, **changes):

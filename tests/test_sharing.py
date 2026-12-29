@@ -9,10 +9,10 @@ from music_links_bot.artwork.collection_collage import decode_collage_payload
 from music_links_bot.cards.sharing import (
     MAX_SHARE_QUERY_LENGTH,
     add_share_button,
-    build_crate_share_query,
     build_share_query,
     collection_result_title,
     collection_title,
+    crate_urls,
     make_channel_safe_keyboard,
     parse_share_query,
     render_inline_share_card,
@@ -73,7 +73,7 @@ class SharingTests(unittest.TestCase):
             for index in range(6)
         ]
 
-        query = build_crate_share_query(items)
+        query = build_share_query(crate_urls(items) or [])
 
         self.assertIsNotNone(query)
         self.assertEqual(len(parse_share_query(query or "") or []), 6)

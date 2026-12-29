@@ -17,11 +17,6 @@ QUEUE_LOCK_KEY = "queue:lock"
 QUEUE_LOCK_TTL_SECONDS = 30
 QUEUE_MEMORY_KEY = "publish_queue"
 QUEUE_MEMORY_LOCK_KEY = "publish_queue_lock"
-MAX_QUEUE_JOBS = 50
-MAX_JOB_ATTEMPTS = 3
-RETRY_BACKOFF_SECONDS = (120, 600, 1800)
-PROCESSING_LEASE_SECONDS = 90
-MAX_JOBS_PER_TICK = 12
 JOB_PENDING = "pending"
 JOB_PROCESSING = "processing"
 JOB_DELIVERING = "delivering"
@@ -93,13 +88,6 @@ def _normalize_job(job: dict) -> dict | None:
         normalized.pop("delivery_started_at", None)
         normalized.pop("uncertain_at", None)
     return normalized
-
-
-def _sort_jobs(jobs: list[dict]) -> list[dict]:
-    return sorted(
-        (valid for item in jobs if (valid := _normalize_job(item))),
-        key=lambda item: item["publish_at"],
-    )
 
 
 def _draft_chat_id(job: dict) -> int | None:

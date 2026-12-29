@@ -25,15 +25,6 @@ from music_links_bot.tg.telegram_updates import native_field
 TOKEN_RE = re.compile(r"^[a-f0-9]{32}$")
 
 
-def copy_link_button(track, *, lang):
-    link = track_share_url(track)
-    if not link or telegram_text_length(link) > 256:
-        return None
-    return InlineKeyboardButton(
-        get_text(lang, "copy_release_link"), copy_text=CopyTextButton(link)
-    )
-
-
 def copy_rows(track, *, lang):
     label = f"{track.artist} — {track.title}" if track.artist else track.title
     link = track_share_url(track)

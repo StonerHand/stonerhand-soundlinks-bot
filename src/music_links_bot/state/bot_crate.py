@@ -12,7 +12,6 @@ from music_links_bot.state.durable_state import (
     delete_value,
     read_json,
     read_text,
-    write_json,
     write_text,
 )
 from music_links_bot.state.kvstore import KVStore, KVUnavailableError
@@ -126,25 +125,6 @@ async def save_crate_intro(bot_data, user_id, *, intro, expected):
         record["intro"] = intro
 
     await _edit_record(bot_data, user_id, save)
-
-
-async def save_crate(bot_data: dict, user_id: int, items: list[dict[str, Any]]) -> None:
-    normalized = items[:MAX_CRATE_ITEMS]
-    kv: KVStore | None = bot_data.get("kv_store")
-    if kv is not None:
-        await write_json(
-            kv,
-            f"bot-crate:v2:{user_id}",
-            {"v": CRATE_SCHEMA_VERSION, "items": normalized},
-            ttl_seconds=CRATE_TTL_SECONDS,
-        )
-
-    remember_bounded(
-        _memory_crates(bot_data),
-        user_id,
-        normalized,
-        max_size=MAX_MEMORY_CRATES,
-    )
 
 
 async def clear_crate(bot_data: dict, user_id: int) -> None:
