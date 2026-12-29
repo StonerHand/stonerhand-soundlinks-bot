@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380">
+<title>StonerHand SoundLinks • Telegram</title>
+<defs>
+ <linearGradient id="wax" x2="1" y2="1"><stop stop-color="#090e11"/><stop offset=".35" stop-color="#323d40"/><stop offset=".49" stop-color="#0b1014"/><stop offset=".8" stop-color="#222b32"/><stop offset="1" stop-color="#080c10"/></linearGradient>
+ <clipPath id="frame"><rect width="1200" height="380" rx="26"/></clipPath>
+</defs>
+<g clip-path="url(#frame)" font-family="Helvetica,Arial,sans-serif">
+ <rect width="1200" height="380" fill="#101417"/>
+ <path fill="#51f0bc" d="M845 0H1200V380H670Z"/>
+ <g transform="translate(974 186)">
+  <circle r="270" fill="url(#wax)" stroke="#05080a" stroke-width="8"/>
+  <g fill="none" stroke="#bbc9ce" opacity=".22">
+   <circle r="259"/><circle r="254"/><circle r="244"/><circle r="239"/><circle r="234"/><circle r="229"/><circle r="224"/><circle r="219"/><circle r="214"/><circle r="209"/><circle r="204"/><circle r="190"/><circle r="185"/><circle r="180"/><circle r="175"/><circle r="170"/><circle r="165"/><circle r="160"/><circle r="155"/><circle r="150"/><circle r="140"/><circle r="135"/><circle r="130"/><circle r="125"/><circle r="120"/>
+  </g>
+  <circle r="100" fill="#51f0bc"/>
+  <path d="M-94 32L83 -55A100 100 0 0 1 98 -20L-73 68Z" fill="#101417"/>
+  <circle r="10" fill="#fff"/>
+  <text x="0" y="-55" text-anchor="middle" font-size="16" font-weight="bold">SIDE A</text>
+ </g>
+ <text x="58" y="79" fill="#51f0bc" font-size="27" font-weight="bold" letter-spacing="6">STONERHAND</text>
+ <text x="49" y="211" fill="#f7f6ef" font-size="119" font-weight="bold" letter-spacing="-8">SoundLinks</text>
+ <path d="M60 271H618" stroke="#445055"/>
+ <text x="58" y="329" fill="#f7f6ef" font-size="24" letter-spacing="3">MUSIC × TELEGRAM</text>
+ <path d="M577 330l32-32m-31 0h31v31" fill="none" stroke="#51f0bc" stroke-width="5"/>
+</g></svg>
