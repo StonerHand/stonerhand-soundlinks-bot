@@ -36,6 +36,8 @@ These mockups use the bot’s Russian text and buttons with sample artwork. Colo
 - **Tracks and albums.** The button opens Song.link or Album.link. Services vary by region and release. A verified direct link may appear if the aggregator is unavailable.
 - **Expandable tracklists** when song titles are known, subject to message length limits.
 - **Collections** with a collage, numbered list and one button per item. Missing artwork may trigger a simpler preview.
+- **Apple Podcasts.** Shows and episodes include the title, creator and artwork when available. Episodes link directly to Apple and can include the year and duration.
+- **Text search.** If MusicBrainz is unavailable, the bot keeps the Apple Music result and adds Deezer for exact matches. Missing Spotify artist names no longer produce placeholder posts.
 
 <details>
 <summary><strong>Commands, settings and retries</strong></summary>

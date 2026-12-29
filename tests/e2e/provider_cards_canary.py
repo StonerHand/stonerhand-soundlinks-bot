@@ -26,6 +26,22 @@ from music_links_bot.publishing.publication_view import (
 )
 
 CASES = {
+    "Spotify artist": (
+        "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb",
+        "Radiohead",
+    ),
+    "Spotify playlist": (
+        "https://open.spotify.com/playlist/37i9dQZF1DX51TD2wakW3K",
+        "Women of Punk",
+    ),
+    "Apple Podcasts show": (
+        "https://podcasts.apple.com/us/podcast/apple-events/id1473854035",
+        "Apple Events",
+    ),
+    "Apple Podcasts episode": (
+        "https://podcasts.apple.com/us/podcast/apple-events/id1473854035?i=1000479125753",
+        "WWDC20 Keynote",
+    ),
     "Spotify track": (
         "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
         "Never Gonna Give You Up",
@@ -122,6 +138,16 @@ async def verify(*, allow_region_unavailable: bool = False) -> list[str]:
                 raise AssertionError("lookup is incomplete")
             for track in bundle.tracks:
                 # The same publication gate that rejected real editor posts.
+                if name.startswith("Apple Podcasts") and (
+                    not track.thumbnail_url
+                    or track.artist == "Apple Podcasts"
+                    or track.release_format != name.split()[-1]
+                ):
+                    raise AssertionError("podcast metadata incomplete")
+                if name == "Apple Podcasts episode" and (
+                    not track.duration_ms or track.release_year != "2020"
+                ):
+                    raise AssertionError("missing episode date or duration")
                 view = build_publication_view(
                     dict(new_track_draft(track, chat_id=1, lang="ru")),
                     track,

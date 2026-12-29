@@ -452,7 +452,7 @@ class PrivateApplePlaylistMessageStub(PrivateMessageStub):
 
 
 class PrivateSpotifyArtistMessageStub(PrivateMessageStub):
-    text = "https://open.spotify.com/artist/2KbKmQQgFN6MabWViBVlO6?si=123"
+    text = "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb?si=123"
 
 
 class PrivateMixedMessageStub(PrivateMessageStub):
@@ -2767,7 +2767,7 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(keyboard[0][0].text, "🧬 Открыть артиста")
         self.assertEqual(
             keyboard[0][0].url,
-            "https://open.spotify.com/artist/2KbKmQQgFN6MabWViBVlO6?si=123",
+            "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb?si=123",
         )
         preview_options = message.reply_kwargs[0]["link_preview_options"]
         self.assertTrue(preview_options.prefer_large_media)
@@ -2892,15 +2892,11 @@ class BotLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(playlists[0].title, "Apple Music playlist")
         self.assertEqual(playlists[0].platform, "Apple Music")
 
-    async def test_artist_lookup_uses_fallback_when_metadata_fails(self) -> None:
-        artists = await _lookup_artists(
-            FailingArtistClientStub(),
-            ["https://open.spotify.com/artist/abc"],
-        )
-
-        self.assertEqual(len(artists), 1)
-        self.assertEqual(artists[0].title, "Spotify artist")
-        self.assertEqual(artists[0].platform, "Spotify")
+    async def test_artist_outage_never_creates_a_placeholder(self) -> None:
+        with self.assertRaises(ArtistLookupError):
+            await _lookup_artists(
+                FailingArtistClientStub(), ["https://open.spotify.com/artist/abc"]
+            )
 
     async def test_lookup_tracks_uses_podcast_fallback_when_songlink_is_down(
         self,

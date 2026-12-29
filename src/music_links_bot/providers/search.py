@@ -29,7 +29,7 @@ MIN_QUERY_LENGTH = 2
 MAX_QUERY_LENGTH = 120
 MAX_CANDIDATES = 3
 GENRE_SEARCH_LIMIT = 12
-SPOTIFY_ENRICHMENT_TIMEOUT_SECONDS = 1.0
+SPOTIFY_ENRICHMENT_TIMEOUT_SECONDS = 3.0
 
 
 class SearchLookupError(RuntimeError):
@@ -156,6 +156,16 @@ class SearchClient:
                     spotify_url,
                     release_kind=kind,
                 )
+        if (
+            kind == "song"
+            and "spotify" not in links
+            and isinstance(self._musicbrainz_client, MusicBrainzClient)
+        ):
+            if deezer := self._musicbrainz_client.deezer_track(
+                candidate.artist, candidate.title
+            ):
+                links["deezer"] = deezer
+                page_url = canonical_release_hub_url(candidate.url, release_kind=kind)
         return TrackMatch(
             title=candidate.title,
             artist=candidate.artist,

@@ -50,7 +50,11 @@ from music_links_bot.lookup.track_lookup import (
     _lookup_tracks_detailed,
     _source_log_id,
 )
-from music_links_bot.providers.artist import ArtistClient, ArtistLookupError
+from music_links_bot.providers.artist import (
+    ArtistClient,
+    ArtistLookupError,
+    ArtistNotFound,
+)
 from music_links_bot.providers.nts import NTSClient, NTSLookupError, build_nts_fallback
 from music_links_bot.providers.playlist import (
     PlaylistClient,
@@ -234,6 +238,7 @@ async def _resolve_sources_uncached(
 
     grouped = DEFAULT_PROVIDER_REGISTRY.group(source_urls)
     artist_urls = grouped["artists"]
+    failed_artists: set[str] = set()
     playlist_urls = grouped["playlists"]
     youtube_urls = grouped["youtube"]
     nts_urls = grouped["nts"]
@@ -317,7 +322,9 @@ async def _resolve_sources_uncached(
         tasks.append(
             ProviderTask(
                 "artists",
-                _lookup_artists(bot_data["artist_client"], artist_urls),
+                _lookup_artists(
+                    bot_data["artist_client"], artist_urls, failed=failed_artists
+                ),
                 [],
             )
         )
@@ -359,6 +366,11 @@ async def _resolve_sources_uncached(
             for status in _provider_statuses(service, urls, titles, outcomes)
         ),
     ]
+    for status in statuses:
+        if status.source_url in failed_artists:
+            status.state = "unavailable"
+            status.reason = "provider_unavailable"
+            status.retryable = True
     if unavailable_urls:
         runtime = bot_data.get("runtime")
         if runtime is not None and hasattr(runtime, "record_provider"):
@@ -542,19 +554,29 @@ async def _lookup_playlists(
 async def _lookup_artists(
     client: ArtistClient,
     source_urls: list[str],
+    *,
+    failed: set[str] | None = None,
 ) -> list[ArtistMatch]:
-    return await _lookup_each(
-        source_urls,
-        client.lookup_artist,
-        kind=ArtistMatch,
-        expected_error=ArtistLookupError,
-        field_name="artists",
-        provider="artists",
-        label="artist",
-        fallback=lambda url: ArtistMatch(
-            title="Spotify artist", platform="Spotify", url=url
+    results = await asyncio.gather(
+        *(
+            observe_source(
+                client.lookup_artist(url), url, field_name="artists", provider="artists"
+            )
+            for url in source_urls
         ),
+        return_exceptions=True,
     )
+    artists = []
+    for url, result in zip(source_urls, results, strict=True):
+        if isinstance(result, ArtistNotFound):
+            continue
+        if isinstance(result, ArtistLookupError) and failed is not None:
+            failed.add(url)
+            continue
+        if isinstance(result, BaseException):
+            raise result
+        artists.append(result)
+    return artists
 
 
 async def _lookup_youtube_videos(
