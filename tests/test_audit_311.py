@@ -40,7 +40,6 @@ from music_links_bot.state.bot_crate import (
     load_crate_record,
     load_crate_snapshot,
     remove_with_undo,
-    save_crate,
     undo_crate_edit,
 )
 from music_links_bot.state.bot_runtime import (
@@ -50,6 +49,7 @@ from music_links_bot.state.bot_runtime import (
 )
 from music_links_bot.state.bot_storage import store_draft
 from music_links_bot.tg.update_execution import UpdateExecution, current_execution
+from tests.crate_fixtures import save_crate
 
 
 class AuditDeliveryTests(IsolatedAsyncioTestCase):

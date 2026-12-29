@@ -7,8 +7,9 @@ from unittest.mock import AsyncMock, patch
 from music_links_bot.chat import bot
 from music_links_bot.chat.bot_crate_handlers import dispatch_crate_action
 from music_links_bot.core.i18n import get_text
-from music_links_bot.state.bot_crate import crate_item_key, load_crate, save_crate
+from music_links_bot.state.bot_crate import crate_item_key, load_crate
 from music_links_bot.state.bot_runtime import decode_callback, encode_callback
+from tests.crate_fixtures import save_crate
 
 
 def _query(data: str, *, user_id: int = 7, query_id: str = "q1"):

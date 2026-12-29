@@ -15,10 +15,10 @@ from music_links_bot.state.bot_crate import (
     crate_revision,
     load_crate_record,
     remove_with_undo,
-    save_crate,
 )
 from music_links_bot.state.bot_runtime import BotRuntime
 from music_links_bot.state.bot_storage import store_draft
+from tests.crate_fixtures import save_crate
 
 USER = 7
 

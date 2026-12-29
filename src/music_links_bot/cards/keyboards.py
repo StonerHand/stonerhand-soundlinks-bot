@@ -169,30 +169,6 @@ def _build_link_keyboard(
     return InlineKeyboardMarkup(rows)
 
 
-PLATFORM_SHORT_LABELS = {
-    "appleMusic": "Apple",
-    "applePodcasts": "Podcasts",
-    "youtubeMusic": "YouTube",
-    "yandexMusic": "Яндекс",
-}
-
-
-def _platform_button_label(
-    platform_key: str,
-    context: ContextTypes.DEFAULT_TYPE | None = None,
-    *,
-    short: bool = False,
-) -> str:
-    label = (
-        PLATFORM_SHORT_LABELS.get(platform_key, PLATFORM_LABELS[platform_key])
-        if short
-        else PLATFORM_LABELS[platform_key]
-    )
-    if _get_ui_mode(context) == "minimal":
-        return label
-    return f"{PLATFORM_BUTTON_ICONS[platform_key]} {label}"
-
-
 def _track_destination(track: TrackMatch) -> str | None:
     if not track.hub_unavailable:
         hub = resolve_release_hub_url(
@@ -671,14 +647,6 @@ def _get_ui_mode(context: ContextTypes.DEFAULT_TYPE | None = None) -> str:
 
     value = context.application.bot_data.get("ui_mode", DEFAULT_UI_MODE)
     return value if value in {"stonerhand", "minimal", "editorial"} else DEFAULT_UI_MODE
-
-
-def _button_rows(
-    buttons: list[InlineKeyboardButton], *, per_row: int = 2
-) -> list[list[InlineKeyboardButton]]:
-    return [
-        buttons[index : index + per_row] for index in range(0, len(buttons), per_row)
-    ]
 
 
 def _keyboard_with_optional_channel(

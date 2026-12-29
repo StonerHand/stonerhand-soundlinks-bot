@@ -126,7 +126,7 @@ async def _page_results(
     lang: str,
     channel_safe: bool,
     history: bool,
-    force_classic: bool = False,
+    fallbacks: dict[str, InlineQueryResultArticle],
 ) -> list[InlineQueryResultArticle | InlineQueryResultPhoto]:
     outcomes = await asyncio.gather(
         *(
@@ -136,7 +136,7 @@ async def _page_results(
                 lang=lang,
                 channel_safe=channel_safe,
                 history=history,
-                force_classic=force_classic,
+                fallbacks=fallbacks,
             )
             for source_url in page_urls
         ),
@@ -167,6 +167,7 @@ def _failure_hint(lang, reason):
     return get_text(
         lang,
         {
+            "incomplete": "inline_hint_collection_incomplete",
             "timeout": "inline_hint_timeout",
             "region_unavailable": "inline_hint_region",
             "release_not_found": "inline_hint_not_found",
@@ -314,10 +315,12 @@ async def inline_query_handler(
     page_urls = source_urls[offset : offset + 6]
     next_offset = str(offset + 6) if offset + 6 < len(source_urls) else ""
 
+    fallbacks: dict[str, InlineQueryResultArticle] = {}
     try:
         results = await _page_results(
             page_urls,
             context,
+            fallbacks=fallbacks,
             lang=lang,
             channel_safe=channel_safe,
             history=history_mode,
@@ -333,63 +336,36 @@ async def inline_query_handler(
         )
         return
 
-    run_behind(
-        context.application.bot_data,
-        remember_results(context.application.bot_data, results),
-        what="Inline statistics",
-    )
-    try:
-        answer_kwargs = {
-            "cache_time": 0,
-            "is_personal": True,
-            "next_offset": next_offset,
-        }
-        if empty_query:
-            answer_kwargs["button"] = InlineQueryResultsButton(
-                text=get_text(lang, "inline_find_music"),
-                start_parameter="inline",
-            )
-        await inline_query.answer(
-            results,
-            **answer_kwargs,
+    kwargs = {"next_offset": next_offset}
+    if empty_query:
+        kwargs["button"] = InlineQueryResultsButton(
+            text=get_text(lang, "inline_find_music"), start_parameter="inline"
         )
-        if any(_result_uses_rich(result) for result in results):
-            record_capability_success(RICH_MESSAGE_CAPABILITY)
-    except TelegramError as exc:
-        if any(_result_uses_rich(result) for result in results):
+    await _answer_results(inline_query, context, results, fallbacks, **kwargs)
+
+
+async def _answer_results(inline_query, context, results, fallbacks, **kwargs):
+    for attempt in range(2):
+        run_behind(
+            context.application.bot_data,
+            remember_results(context.application.bot_data, results),
+            what="Inline statistics",
+        )
+        try:
+            await inline_query.answer(results, cache_time=0, is_personal=True, **kwargs)
+        except TelegramError as exc:
+            if attempt or not fallbacks:
+                LOGGER.debug("Could not answer inline query", exc_info=True)
+                return
             record_capability_failure(
-                RICH_MESSAGE_CAPABILITY,
-                exc,
-                unsupported=rich_api_unavailable(exc),
+                RICH_MESSAGE_CAPABILITY, exc, unsupported=rich_api_unavailable(exc)
             )
             await _discard_invalid_covers(context, results, exc)
-            try:
-                classic_results = await _page_results(
-                    page_urls,
-                    context,
-                    force_classic=True,
-                    lang=lang,
-                    channel_safe=channel_safe,
-                    history=history_mode,
-                )
-            except track_lookup.LookupFailure as exc:
-                await _answer_inline_hint(inline_query, _failure_hint(lang, str(exc)))
-                return
-            if classic_results:
-                run_behind(
-                    context.application.bot_data,
-                    remember_results(context.application.bot_data, classic_results),
-                    what="Inline statistics",
-                )
-                try:
-                    await inline_query.answer(
-                        classic_results,
-                        **answer_kwargs,
-                    )
-                    return
-                except TelegramError:
-                    pass
-        LOGGER.debug("Could not answer inline query", exc_info=True)
+            results = [fallbacks.get(result.id, result) for result in results]
+        else:
+            if not attempt and fallbacks:
+                record_capability_success(RICH_MESSAGE_CAPABILITY)
+            return
 
 
 async def _recover_recent_collection_urls(
@@ -479,10 +455,12 @@ async def _answer_inline_collection(
         )
         return
 
+    fallbacks: dict[str, InlineQueryResultArticle] = {}
     try:
         result = await _build_inline_collection_result(
             source_urls,
             context,
+            fallbacks=fallbacks,
             lang=lang,
             channel_safe=channel_safe,
             user_id=user_id,
@@ -502,58 +480,7 @@ async def _answer_inline_collection(
         )
         return
 
-    partial = result.title.startswith("⚠️")
-    if partial:
-        await _answer_inline_hint(
-            inline_query,
-            get_text(lang, "inline_hint_collection_incomplete"),
-        )
-        return
-    run_behind(
-        context.application.bot_data,
-        remember_results(context.application.bot_data, [result]),
-        what="Inline statistics",
-    )
-    try:
-        await inline_query.answer(
-            [result],
-            cache_time=0,
-            is_personal=True,
-        )
-        if _result_uses_rich(result):
-            record_capability_success(RICH_MESSAGE_CAPABILITY)
-    except TelegramError as exc:
-        if _result_uses_rich(result):
-            record_capability_failure(
-                RICH_MESSAGE_CAPABILITY,
-                exc,
-                unsupported=rich_api_unavailable(exc),
-            )
-            await _discard_invalid_covers(context, [result], exc)
-            classic_result = await _build_inline_collection_result(
-                source_urls,
-                context,
-                lang=lang,
-                channel_safe=channel_safe,
-                force_classic=True,
-                user_id=user_id,
-            )
-            if classic_result is not None:
-                run_behind(
-                    context.application.bot_data,
-                    remember_results(context.application.bot_data, [classic_result]),
-                    what="Inline statistics",
-                )
-                try:
-                    await inline_query.answer(
-                        [classic_result],
-                        cache_time=0,
-                        is_personal=True,
-                    )
-                    return
-                except TelegramError:
-                    pass
-        LOGGER.debug("Could not answer inline collection query", exc_info=True)
+    await _answer_results(inline_query, context, [result], fallbacks)
 
 
 async def _search_source_urls(
@@ -681,6 +608,7 @@ async def _build_inline_result(
     lang: str = "ru",
     channel_safe: bool = False,
     history: bool = False,
+    fallbacks: dict[str, InlineQueryResultArticle] | None = None,
     force_classic: bool = False,
 ) -> InlineQueryResultArticle | InlineQueryResultPhoto | None:
     """Use a signed preview until the branded Telegram photo is cached."""
@@ -938,6 +866,7 @@ async def _build_inline_result(
         channel_safe=channel_safe,
         rich_html=rich_html,
         rich_media=rich_media,
+        fallbacks=fallbacks,
         force_classic=not rich_html,
     )
 
@@ -955,6 +884,7 @@ async def _build_inline_collection_result(
     *,
     lang: str,
     channel_safe: bool = False,
+    fallbacks: dict[str, InlineQueryResultArticle] | None = None,
     force_classic: bool = False,
     user_id: int = 0,
 ) -> InlineQueryResultArticle | InlineQueryResultPhoto | None:
@@ -962,6 +892,7 @@ async def _build_inline_collection_result(
         return await _build_inline_result(
             source_urls[0],
             context,
+            fallbacks=fallbacks,
             force_classic=force_classic,
             lang=lang,
             channel_safe=channel_safe,
@@ -979,12 +910,17 @@ async def _build_inline_collection_result(
         else ({"items": []}, "")
     )
     entries = record["items"]
-    if entries and not bundle.is_complete_for(source_urls):
+    complete = bundle.is_complete_for(source_urls)
+    if entries and not complete:
         bundle = _recover_collection_from_crate(bundle, source_urls, entries)
+        complete = bundle.is_complete_for(source_urls)
     if bundle.item_count == 0:
         if bundle.statuses:
             raise track_lookup.LookupFailure(bundle.statuses[0].reason)
         return None
+
+    if not complete:
+        raise track_lookup.LookupFailure("incomplete")
 
     share_query = await prepare_share_query(
         context.application.bot_data.get("kv_store"), source_urls
@@ -1082,6 +1018,11 @@ def _recover_collection_from_crate(
     statuses_by_source = {
         cache_key_for_url(status.source_url): status for status in bundle.statuses
     }
+    if any(
+        key not in tracks_by_source and key not in statuses_by_source
+        for key in source_keys
+    ):
+        return bundle
     bundle.tracks = ordered_tracks
     bundle.statuses = [
         SourceStatus(
@@ -1120,6 +1061,7 @@ def _inline_article(
     channel_safe: bool = False,
     rich_html: str | None = None,
     rich_media: list[dict[str, object]] | None = None,
+    fallbacks: dict[str, InlineQueryResultArticle] | None = None,
     force_classic: bool = False,
     found_count: int = 1,
     requested_count: int = 1,
@@ -1191,30 +1133,34 @@ def _inline_article(
     rich_message: dict[str, object] = {"html": rich_html or ""}
     if rich_media:
         rich_message["media"] = rich_media
-    input_message_content = (
-        {"rich_message": rich_message}
-        if use_rich
-        else InputTextMessageContent(
+
+    def article(content):
+        return InlineQueryResultArticle(
+            id=hashlib.sha256(
+                (source_url + text + keyboard.to_json() + str(content)).encode()
+            ).hexdigest()[:32],
+            title=title,
+            description=description,
+            thumbnail_url=thumbnail_url,
+            input_message_content=content,
+            reply_markup=keyboard,
+        )
+
+    classic = article(
+        InputTextMessageContent(
             message_text=text,
             parse_mode=ParseMode.HTML,
             link_preview_options=_build_link_preview_options(
-                preview_url,
-                prefer_large_media=True,
+                preview_url, prefer_large_media=True
             ),
         )
     )
-    return InlineQueryResultArticle(
-        id=hashlib.sha256(
-            (
-                source_url + text + keyboard.to_json() + str(input_message_content)
-            ).encode("utf-8")
-        ).hexdigest()[:32],
-        title=title,
-        description=description,
-        thumbnail_url=thumbnail_url,
-        input_message_content=input_message_content,
-        reply_markup=keyboard,
-    )
+    if not use_rich:
+        return classic
+    rich = article({"rich_message": rich_message})
+    if fallbacks is not None:
+        fallbacks[rich.id] = classic
+    return rich
 
 
 def _result_uses_rich(

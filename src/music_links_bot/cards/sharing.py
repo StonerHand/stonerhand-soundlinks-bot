@@ -138,10 +138,6 @@ async def resolve_share_query(kv, query: str) -> list[str] | None:
     return urls
 
 
-def build_crate_share_query(items: list[dict[str, Any]]) -> str | None:
-    return build_share_query(crate_urls(items) or [])
-
-
 def crate_urls(items: list[dict[str, Any]]) -> list[str] | None:
     """Build one complete share query from durable collection entries."""
     if not items:

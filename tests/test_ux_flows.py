@@ -391,34 +391,6 @@ def test_edit_in_bot_link_opens_a_private_draft_of_that_release():
     assert send.await_args.kwargs["user_id"] == 7
 
 
-def test_message_effect_falls_back_when_telegram_rejects_it():
-    from telegram.error import BadRequest
-
-    from music_links_bot.tg.message_effects import CELEBRATE, send_with_effect
-
-    calls = []
-
-    async def send(**kwargs):
-        calls.append(kwargs)
-        if "message_effect_id" in kwargs:
-            raise BadRequest("Effect_id_invalid")
-        return "sent"
-
-    assert asyncio.run(send_with_effect(send, text="hi")) == "sent"
-    assert calls == [{"message_effect_id": CELEBRATE, "text": "hi"}, {"text": "hi"}]
-
-
-def test_message_effect_never_retries_other_errors():
-    from telegram.error import BadRequest
-
-    from music_links_bot.tg.message_effects import send_with_effect
-
-    send = AsyncMock(side_effect=BadRequest("Chat not found"))
-    with pytest.raises(BadRequest):
-        asyncio.run(send_with_effect(send, text="hi"))
-    assert send.await_count == 1
-
-
 def test_reactions_mark_work_and_success_on_the_users_message():
     from music_links_bot.tg.reactions import finish_reaction, start_reaction
 

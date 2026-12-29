@@ -278,6 +278,19 @@ async def _send_uploaded_audio_draft(
     await _runtime(context).save_session(session)
 
 
+def _error_hooks():
+    from music_links_bot.chat import bot_error_handlers
+
+    return bot_error_handlers.WorkflowHooks(
+        build_error_keyboard=_build_error_keyboard,
+        try_ephemeral_error=_try_ephemeral_error,
+        take_placeholder=_take_placeholder,
+        try_delete_message=_try_delete_message,
+        ephemeral_group_replies_enabled=ephemeral_group_replies_enabled,
+        send_ephemeral_message=send_ephemeral_message,
+    )
+
+
 async def _reply_with_error(
     message: Message,
     context: ContextTypes.DEFAULT_TYPE,
@@ -292,14 +305,7 @@ async def _reply_with_error(
         context=context,
         text=text,
         lang=lang,
-        hooks=bot_error_handlers.WorkflowHooks(
-            build_error_keyboard=_build_error_keyboard,
-            try_ephemeral_error=_try_ephemeral_error,
-            take_placeholder=_take_placeholder,
-            try_delete_message=_try_delete_message,
-            ephemeral_group_replies_enabled=ephemeral_group_replies_enabled,
-            send_ephemeral_message=send_ephemeral_message,
-        ),
+        hooks=_error_hooks(),
     )
 
 
@@ -321,14 +327,7 @@ async def _reply_with_flow_error(
         lang=lang,
         search_query=search_query,
         source_url=source_url,
-        hooks=bot_error_handlers.WorkflowHooks(
-            build_error_keyboard=_build_error_keyboard,
-            try_ephemeral_error=_try_ephemeral_error,
-            take_placeholder=_take_placeholder,
-            try_delete_message=_try_delete_message,
-            ephemeral_group_replies_enabled=ephemeral_group_replies_enabled,
-            send_ephemeral_message=send_ephemeral_message,
-        ),
+        hooks=_error_hooks(),
     )
 
 
@@ -348,14 +347,7 @@ async def _try_ephemeral_error(
         text=text,
         keyboard=keyboard,
         parse_mode=parse_mode,
-        hooks=bot_error_handlers.WorkflowHooks(
-            build_error_keyboard=_build_error_keyboard,
-            try_ephemeral_error=_try_ephemeral_error,
-            take_placeholder=_take_placeholder,
-            try_delete_message=_try_delete_message,
-            ephemeral_group_replies_enabled=ephemeral_group_replies_enabled,
-            send_ephemeral_message=send_ephemeral_message,
-        ),
+        hooks=_error_hooks(),
     )
 
 
@@ -1214,27 +1206,23 @@ async def _deliver_lookup_bundle(
 
         bundle.source_results = capture_sources(bundle)
         bundle.tracks = coalesce_equivalent_tracks(bundle.tracks)
-    kind = delivery_kind(bundle)
-    # ``build_user_prefix`` already removes supported source URLs while
-    # preserving the user's prose and Telegram formatting. Keep that prose
-    # for collections instead of treating the whole multi-link message as an
-    # instruction and silently discarding its editorial introduction.
-    prefix = user_prefix
     common = {
-        "user_prefix": prefix,
+        "user_prefix": user_prefix,
         "include_channel_button": request.include_channel_button,
         "include_hashtags": request.include_hashtags,
         "lang": request.lang,
+        "allow_share": not partial,
     }
     if bundle.titles:
         # Films and series are always their own cards, even beside music.
-        await _send_title_result(
-            context.bot, message, bundle.titles, allow_share=not partial, **common
-        )
+        await _send_title_result(context.bot, message, bundle.titles, **common)
         bundle.titles = []
         common["user_prefix"] = ""
-        kind = delivery_kind(bundle)
+    kind = delivery_kind(bundle)
+    common["requested_count"] = len(request.source_urls)
     if kind == "tracks":
+        if not partial:
+            common["requested_count"] = len(bundle.tracks)
         await _send_track_matches(
             message,
             context,
@@ -1242,10 +1230,6 @@ async def _deliver_lookup_bundle(
             is_private=request.is_private,
             user_id=request.user_id,
             search_query=request.search_query,
-            requested_count=(
-                len(bundle.tracks) if not partial else len(request.source_urls)
-            ),
-            allow_share=not partial,
             **common,
         )
     elif kind == "videos":
@@ -1254,8 +1238,6 @@ async def _deliver_lookup_bundle(
             message,
             bundle.videos,
             kv=context.application.bot_data.get("kv_store"),
-            requested_count=len(request.source_urls),
-            allow_share=not partial,
             **common,
         )
         await _record_delivered(message, context=context, videos=bundle.videos)
@@ -1265,8 +1247,6 @@ async def _deliver_lookup_bundle(
             message,
             bundle.radios,
             kv=context.application.bot_data.get("kv_store"),
-            requested_count=len(request.source_urls),
-            allow_share=not partial,
             **common,
         )
         await _record_delivered(message, context=context, radios=bundle.radios)
@@ -1287,8 +1267,6 @@ async def _deliver_lookup_bundle(
             message,
             bundle.playlists,
             kv=context.application.bot_data.get("kv_store"),
-            requested_count=len(request.source_urls),
-            allow_share=not partial,
             import_id=import_id,
             **common,
         )
@@ -1299,8 +1277,6 @@ async def _deliver_lookup_bundle(
             message,
             bundle.artists,
             kv=context.application.bot_data.get("kv_store"),
-            requested_count=len(request.source_urls),
-            allow_share=not partial,
             **common,
         )
         await _record_delivered(message, context=context, artists=bundle.artists)
@@ -1314,8 +1290,6 @@ async def _deliver_lookup_bundle(
             bundle.playlists,
             bundle.artists,
             context=context,
-            requested_count=len(request.source_urls),
-            allow_share=not partial,
             **common,
         )
         await _record_delivered(

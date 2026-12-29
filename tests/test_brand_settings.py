@@ -5,7 +5,7 @@ import unittest
 from music_links_bot.artwork import cover_style
 from music_links_bot.artwork.brand_settings import (
     BRAND_LABEL_KEY,
-    load_brand_label,
+    apply_stored_label,
     save_brand_label,
 )
 
@@ -42,7 +42,7 @@ class BrandSettingsTests(unittest.IsolatedAsyncioTestCase):
         kv = _KV()
         kv.data[BRAND_LABEL_KEY] = "@night"
 
-        await load_brand_label(kv)
+        apply_stored_label(await kv.get(BRAND_LABEL_KEY))
 
         self.assertEqual(cover_style.brand_label(), "@night")
 
@@ -55,7 +55,6 @@ class BrandSettingsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(cover_style.brand_label_override())
 
     async def test_without_storage_the_label_still_applies_locally(self) -> None:
-        await load_brand_label(None)
         self.assertEqual(await save_brand_label(None, "@solo"), "@solo")
         self.assertEqual(cover_style.brand_label(), "@solo")
 

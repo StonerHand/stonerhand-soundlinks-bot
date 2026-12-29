@@ -1360,21 +1360,30 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
 
         inline_query = InlineQueryStub()
         update = type("InlineUpdateStub", (), {"inline_query": inline_query})()
-        from telegram import InlineQueryResultArticle
-
-        classic = await _build_inline_result(inline_query.query, ContextStub())
-        rich = InlineQueryResultArticle(
-            id="rich-test",
-            title=classic.title,
-            input_message_content={"rich_message": {"html": "<h1>Transitions</h1>"}},
+        from music_links_bot.core.release_preferences import (
+            PresentationPreferences,
+            presentation_context,
         )
+
+        client = SuccessfulLookupClient()
         reset_capabilities()
         try:
-            with patch(
-                "music_links_bot.chat.bot_inline._build_inline_result",
-                AsyncMock(side_effect=[rich, classic]),
+            with (
+                presentation_context(PresentationPreferences(inline_style="minimal")),
+                patch.object(
+                    client, "lookup_track", wraps=client.lookup_track
+                ) as lookup,
+                patch(
+                    "music_links_bot.artwork.telegram_media_cache.get_cached_file_id",
+                    AsyncMock(return_value="file"),
+                ),
+                patch(
+                    "music_links_bot.chat.bot_inline.rich_messages_enabled",
+                    return_value=True,
+                ),
             ):
-                await inline_query_handler(update, ContextStub())
+                await inline_query_handler(update, ContextStub(songlink_client=client))
+            lookup.assert_awaited_once()
         finally:
             reset_capabilities()
 
@@ -1384,6 +1393,10 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
             dict,
         )
         classic_result = inline_query.answers[1][0]
+        self.assertNotEqual(classic_result.id, inline_query.answers[0][0].id)
+        self.assertEqual(
+            classic_result.reply_markup, inline_query.answers[0][0].reply_markup
+        )
         self.assertIsInstance(
             classic_result.input_message_content,
             InputTextMessageContent,
@@ -1395,6 +1408,33 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
                 for row in classic_result.reply_markup.inline_keyboard
                 for button in row
             ],
+        )
+
+    async def test_inline_retry_keeps_plain_results_and_pagination(self):
+        from types import SimpleNamespace
+
+        from music_links_bot.chat.bot_inline import _answer_results
+
+        ctx = ContextStub()
+        plain = await _build_inline_result("https://open.spotify.com/track/abc", ctx)
+        classic = await _build_inline_result("https://open.spotify.com/track/def", ctx)
+        rich = SimpleNamespace(id="rich")
+        query = SimpleNamespace(
+            answer=AsyncMock(side_effect=[BadRequest("invalid rich message"), None])
+        )
+        with (
+            patch(
+                "music_links_bot.chat.bot_inline.remember_results",
+                new_callable=AsyncMock,
+            ),
+            patch("music_links_bot.chat.bot_inline.record_capability_failure"),
+        ):
+            await _answer_results(
+                query, ctx, [plain, rich], {"rich": classic}, next_offset="6"
+            )
+        self.assertEqual(query.answer.await_count, 2)
+        query.answer.assert_awaited_with(
+            [plain, classic], cache_time=0, is_personal=True, next_offset="6"
         )
 
     async def test_inline_result_localizes_english_description(self) -> None:
@@ -1628,6 +1668,39 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(inline_query.answer_kwargs[0]["cache_time"], 0)
         self.assertTrue(inline_query.answer_kwargs[0]["is_personal"])
 
+    async def test_complete_inline_collection_can_have_warning_in_title(self):
+        from types import SimpleNamespace
+
+        from music_links_bot.chat.bot_inline import inline_query_handler
+
+        query = SimpleNamespace(
+            query="sh|tabc|tdef", from_user=None, answer=AsyncMock()
+        )
+        result = SimpleNamespace(title="⚠️ Громко", id="loud")
+        with patch(
+            "music_links_bot.chat.bot_inline._build_inline_collection_result",
+            return_value=result,
+        ):
+            await inline_query_handler(
+                SimpleNamespace(inline_query=query), ContextStub()
+            )
+        self.assertEqual(query.answer.await_args.args[0], [result])
+
+    async def test_crate_recovery_handles_missing_provider_status(self):
+        from music_links_bot.chat.bot_inline import _recover_collection_from_crate
+
+        urls = [
+            "https://open.spotify.com/track/abc",
+            "https://open.spotify.com/track/def",
+        ]
+        track = TrackMatch(title="Song", artist="Band", links={"spotify": urls[0]})
+        bundle = LookupBundle([], [], [], [], [], [])
+        recovered = _recover_collection_from_crate(
+            bundle, urls, [{"item": asdict(track)}]
+        )
+        self.assertFalse(recovered.is_complete_for(urls))
+        self.assertEqual(recovered.tracks, [])
+
     async def test_partial_inline_collection_is_never_selectable(self) -> None:
         from music_links_bot.chat.bot_inline import inline_query_handler
 
@@ -1645,10 +1718,19 @@ class InlineModeTests(unittest.IsolatedAsyncioTestCase):
 
         inline_query = InlineQueryStub()
         update = type("InlineUpdateStub", (), {"inline_query": inline_query})()
-        partial = type("InlineResult", (), {"title": "⚠️ Подборка · 1 из 2"})()
-
+        track = await SuccessfulLookupClient().lookup_track(
+            "https://open.spotify.com/track/abc"
+        )
+        partial = LookupBundle(
+            tracks=[track],
+            unavailable_urls=[],
+            videos=[],
+            radios=[],
+            playlists=[],
+            artists=[],
+        )
         with patch(
-            "music_links_bot.chat.bot_inline._build_inline_collection_result",
+            "music_links_bot.chat.bot_inline.bot_lookup.resolve_sources",
             AsyncMock(return_value=partial),
         ):
             await inline_query_handler(update, ContextStub())

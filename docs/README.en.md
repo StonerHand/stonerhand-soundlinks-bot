@@ -18,7 +18,7 @@
 2. Choose **Edit** to change the note, artwork or tags. For a collection, send **2–12 links** together or build it with `/crate`.
 3. Choose **Share** to pick a chat. The owner can **Publish** immediately. Check the destination in `/settings` and permissions with `/channel` first.
 
-Already chatting? Type `@StonerHandBot Sleep — Dopesmoker` in the message field and select a card.
+Already chatting? Type `@StonerHandBot Sleep — Dopesmoker` in the message field and select a card. Inline sharing requires a complete collection. If some links could not be resolved, the bot prompts you to review the collection.
 
 <details>
 <summary><strong>More examples · editor and TV series</strong></summary>
