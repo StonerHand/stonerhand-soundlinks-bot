@@ -50,6 +50,8 @@ Reopen the collection after editing. Redis keeps a delivery record per collectio
 
 </details>
 
+Provider canary checks real cards from Vercel after deployment and every six hours. GitHub runner results and regional refusals are reported separately. During a temporary Bandcamp outage, a warm instance can reuse verified metadata for up to seven days.
+
 ## Run your own
 
 Python 3.11+ · [BotFather token](https://t.me/BotFather) · [Setup guide (RU)](SETUP.ru.md)

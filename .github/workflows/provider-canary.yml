@@ -1,6 +1,8 @@
 name: Provider canary
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -16,7 +18,17 @@ permissions:
   issues: write
 
 jobs:
+  vercel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify provider cards from the deployed production region
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: python tests/e2e/vercel_providers.py
   verify:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:

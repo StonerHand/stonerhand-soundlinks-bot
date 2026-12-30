@@ -32,6 +32,9 @@ class TTLCache(Generic[T]):
 
         return entry.value
 
+    def discard(self, key: str) -> None:
+        self._items.pop(key, None)
+
     def set(self, key: str, value: T) -> None:
         self._drop_expired()
         # Refreshing an existing entry must not evict an unrelated value when
