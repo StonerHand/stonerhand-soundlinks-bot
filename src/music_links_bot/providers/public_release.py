@@ -105,6 +105,7 @@ class PublicReleaseClient:
             follow_redirects=False,
             timeout=httpx.Timeout(timeout, connect=3.0),
         )
+        self._backup: TTLCache[TrackMatch] = TTLCache(ttl_seconds=7 * 86400)
         self._cache: TTLCache[TrackMatch] = TTLCache(ttl_seconds=6 * 3600)
 
     async def aclose(self) -> None:
@@ -136,7 +137,24 @@ class PublicReleaseClient:
             ):
                 await self._podcast_author(match, expected[2], url)
         except httpx.HTTPError as exc:
+            if expected[0] == "bandcamp":
+                status = (
+                    exc.response.status_code
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else 0
+                )
+                if status in {404, 410}:
+                    self._backup.discard(key)
+                if (
+                    isinstance(exc, httpx.TransportError)
+                    or status in {408, 429}
+                    or status >= 500
+                ):
+                    if previous := self._backup.get(key):
+                        return previous
             raise PublicReleaseError("Public release metadata is unavailable") from exc
+        if expected[0] == "bandcamp":
+            self._backup.set(key, match)
         self._cache.set(key, match)
         return match
 
@@ -236,7 +254,9 @@ def parse_public_release(source_url: str, html: str) -> TrackMatch:
         artist = description[0]
         year = description[2] if len(description) > 2 else ""
     else:
-        if not schema:
+        if platform == "bandcamp" and not parser.structured and ", by " in title:
+            title, _, artist = title.rpartition(", by ")
+        elif not schema:
             raise PublicReleaseError("Missing exact structured release metadata")
         year = str(
             schema.get("datePublished") or parser.meta.get("music:release_date", "")

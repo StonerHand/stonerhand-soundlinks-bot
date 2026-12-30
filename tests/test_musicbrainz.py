@@ -419,6 +419,7 @@ class MusicBrainzClientTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(len(musicbrainz_http.calls), 1)
         self.assertEqual(musicbrainz_http.calls[0][0], "/isrc/USMV29700146")
+        self.assertEqual(musicbrainz_http.calls[0][1]["inc"], "artist-credits+url-rels")
 
 
 class _DeezerMissStub:

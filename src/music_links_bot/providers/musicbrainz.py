@@ -52,7 +52,7 @@ class MusicBrainzClient:
         self._failures: TTLCache[bool] = TTLCache(ttl_seconds=30)
         self._deezer_tracks: TTLCache[str] = TTLCache(ttl_seconds=3600)
         self._request_lock = asyncio.Lock()
-        self._last_request_at = 0.0
+        self._next_request_at = 0.0
 
     async def aclose(self) -> None:
         await cancel_all(self._inflight)
@@ -117,7 +117,7 @@ class MusicBrainzClient:
             if isrc:
                 payload = await self._get_json(
                     f"/isrc/{isrc}",
-                    params={"inc": "recording-rels+url-rels", "fmt": "json"},
+                    params={"inc": "artist-credits+url-rels", "fmt": "json"},
                 )
                 spotify_url = _extract_exact_isrc_spotify_url(
                     payload,
@@ -219,9 +219,12 @@ class MusicBrainzClient:
             retry = False
             async with self._request_lock:
                 loop = asyncio.get_running_loop()
-                wait_seconds = MUSICBRAINZ_REQUEST_INTERVAL_SECONDS - (
-                    loop.time() - self._last_request_at
-                )
+                wait_seconds = self._next_request_at - loop.time()
+                if wait_seconds > 3:
+                    raise MusicBrainzLookupError(
+                        "MusicBrainz requested a longer pause."
+                    )
+                interval = MUSICBRAINZ_REQUEST_INTERVAL_SECONDS
                 if wait_seconds > 0:
                     await asyncio.sleep(wait_seconds)
                 try:
@@ -232,6 +235,13 @@ class MusicBrainzClient:
                     retry = attempt == 0 and _is_transient_status(
                         exc.response.status_code
                     )
+                    delay = exc.response.headers.get("Retry-After", "").strip()
+                    if (
+                        exc.response.status_code in {429, 503}
+                        and delay.isascii()
+                        and delay.isdecimal()
+                    ):
+                        interval = max(interval, float(delay))
                     if not retry:
                         raise MusicBrainzLookupError(
                             "MusicBrainz metadata is unavailable."
@@ -241,7 +251,7 @@ class MusicBrainzClient:
                         "MusicBrainz metadata is unavailable."
                     ) from exc
                 finally:
-                    self._last_request_at = loop.time()
+                    self._next_request_at = loop.time() + interval
 
             if retry:
                 continue

@@ -85,6 +85,7 @@ class HubChoice:
     def __init__(self, http):
         self.http = http
         self.limit = asyncio.Semaphore(4)
+        self.pause = TTLCache(ttl_seconds=30)
         self.pages = TTLCache(ttl_seconds=1800)
         self.pending = {}
 
@@ -92,6 +93,8 @@ class HubChoice:
         cached = self.pages.get(url)
         if cached is not None:
             return cached
+        if self.pause.get(url):
+            return None
 
         async def fetch():
             async with self.limit:
@@ -121,11 +124,14 @@ class HubChoice:
                     return score
 
         try:
-            return await asyncio.wait_for(
-                shared(self.pending, url, lambda: asyncio.wait_for(fetch(), 1.15)), 1.2
+            result = await asyncio.wait_for(
+                shared(self.pending, url, lambda: asyncio.wait_for(fetch(), 1.15)), 0.65
             )
         except (httpx.HTTPError, asyncio.TimeoutError, ValueError, AssertionError):
-            return None
+            result = None
+        if result is None:
+            self.pause.set(url, True)
+        return result
 
     async def choose(self, track, search):
         if track.kind not in {"song", "album"}:
@@ -186,12 +192,7 @@ class HubChoice:
         await compare(current)
         if scores.get(current) and scores[current][0] == len(PRIORITY):
             return
-        await asyncio.gather(
-            *(compare(u) for u in list(filter(None, urls))[:3] if u != current), apple()
-        )
-        if scores.get(current) == (0, 0) and not any(
-            s and s[1] for s in scores.values()
-        ):
+        if scores.get(current) == (0, 0):
             track.page_url = next(
                 (
                     v
@@ -201,3 +202,6 @@ class HubChoice:
                 track.page_url,
             )
             track.hub_unavailable = True
+        await asyncio.gather(
+            *(compare(u) for u in list(filter(None, urls))[:3] if u != current), apple()
+        )

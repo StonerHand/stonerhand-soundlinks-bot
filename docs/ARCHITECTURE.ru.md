@@ -111,7 +111,7 @@ flowchart TB
 
 | Раздел | Опирается на |
 |---|---|
-| `ops` | `core`, `tg`, `state`, `artwork`, `cards`, `publishing`, `chat` |
+| `ops` | `core`, `tg`, `state`, `artwork`, `providers`, `cards`, `publishing`, `chat`, `lookup` |
 | `lookup` | `core`, `tg`, `state`, `artwork`, `providers`, `cards`, `publishing`, `chat`, `editor` |
 | `editor` | `core`, `tg`, `state`, `artwork`, `providers`, `cards`, `publishing`, `chat`, `lookup` |
 | `chat` | `core`, `tg`, `state`, `artwork`, `providers`, `cards`, `publishing`, `editor`, `lookup` |
