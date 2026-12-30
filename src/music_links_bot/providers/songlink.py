@@ -129,13 +129,19 @@ class SonglinkClient:
         # The anonymous v1-alpha.1 API now rejects requests. Without an
         # explicitly configured legacy key, avoid four guaranteed 401s and go
         # directly to the verified Spotify/provider-specific fallback chain.
-        if not self._api_key or apple_podcasts_url_type(source_url):
+        identity = release_identity(source_url)
+        yandex = identity is not None and identity[0] == "yandexMusic"
+        if yandex or not self._api_key or apple_podcasts_url_type(source_url):
             try:
                 match = await self._lookup_provider_release(source_url)
             except (SpotifyLookupError, DeezerLookupError, PublicReleaseError) as exc:
                 raise SonglinkLookupError(
                     "Song.link legacy API is not configured for this URL."
                 ) from exc
+            if yandex:
+                self._cache.set(cache_key, match)
+                await self._set_shared_cache(cache_key, match)
+                return match
             self._fallback_cache.set(cache_key, match)
             await self._set_shared_cache(cache_key, match, fallback=True)
             return match

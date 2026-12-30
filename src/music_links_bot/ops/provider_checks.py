@@ -148,6 +148,10 @@ async def probe(names: list[str]) -> dict[str, str]:
                     status.reason or status.state for status in bundle.statuses
                 )
             for track in bundle.tracks:
+                if name.startswith("Yandex Music") and (
+                    track.links.get("yandexMusic") != source or not track.thumbnail_url
+                ):
+                    return "missing Yandex link or cover"
                 # The same publication gate that rejected real editor posts.
                 if name.startswith("Apple Podcasts") and (
                     not track.thumbnail_url
