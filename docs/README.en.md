@@ -50,6 +50,8 @@ Reopen the collection after editing. Redis keeps a delivery record per collectio
 
 </details>
 
+Yandex Music uses the track or album ID with a public page fallback. The bot keeps the original link and caches verified metadata in Redis for seven days. Apple Music and Deezer matches require the same artist, title, year and track duration (within three seconds) or album track count.
+
 Provider canary checks real cards from Vercel after deployment and every six hours. GitHub runner results and regional refusals are reported separately. During a temporary Bandcamp outage, a warm instance can reuse verified metadata for up to seven days.
 
 ## Run your own

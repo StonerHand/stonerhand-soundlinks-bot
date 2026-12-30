@@ -11,6 +11,7 @@ import httpx
 
 from music_links_bot.core.cache import TTLCache
 from music_links_bot.core.constants import HTTP_HEADERS
+from music_links_bot.core.metadata_cleaning import positive_track_count
 from music_links_bot.core.models import TrackMatch
 from music_links_bot.core.release_metadata import duration_ms
 from music_links_bot.core.url_utils import (
@@ -118,6 +119,19 @@ class PublicReleaseClient:
         key = cache_key_for_url(source_url)
         if cached := self._cache.get(key):
             return cached
+        if expected[0] == "yandexMusic":
+            _, kind, item_id = expected
+            try:
+                response = await self._client.get(
+                    f"https://api.music.yandex.net/{kind}s/{item_id}", timeout=2.0
+                )
+                response.raise_for_status()
+                match = parse_yandex_catalog(key, kind, item_id, response.json())
+            except (httpx.HTTPError, ValueError, PublicReleaseError):
+                pass  # The public HTML page is an independent fallback.
+            else:
+                self._cache.set(key, match)
+                return match
         try:
             url = source_url
             for _ in range(4):
@@ -308,4 +322,60 @@ def parse_public_release(source_url: str, html: str) -> TrackMatch:
         if isinstance(album, dict) and isinstance(album.get("name"), str)
         else None,
         duration_ms=duration_ms(milliseconds),
+    )
+
+
+def parse_yandex_catalog(
+    url: str, kind: str, item_id: str, payload: object
+) -> TrackMatch:
+    row = payload.get("result") if isinstance(payload, dict) else None
+    if kind == "track":
+        row = row[0] if isinstance(row, list) and len(row) == 1 else None
+    if not isinstance(row, dict) or str(row.get("id")) != item_id:
+        raise PublicReleaseError("Unexpected Yandex release")
+    artists = row.get("artists")
+    title = row.get("title")
+    if (
+        not isinstance(title, str)
+        or not title.strip()
+        or not isinstance(artists, list)
+        or not artists
+    ):
+        raise PublicReleaseError("Missing Yandex title or artist")
+    names = []
+    for artist in artists:
+        name = artist.get("name") if isinstance(artist, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            raise PublicReleaseError("Invalid Yandex artist")
+        names.append(name.strip())
+    albums = row.get("albums")
+    albums = (
+        [a for a in albums if isinstance(a, dict)] if isinstance(albums, list) else []
+    )
+    parent = re.search(r"/album/(\d+)/track/", urlparse(url).path)
+    if parent:
+        albums = [a for a in albums if str(a.get("id")) == parent[1]]
+        if not albums:
+            raise PublicReleaseError("Mismatched Yandex album")
+    album = albums[0] if albums else {}
+    year = str(row.get("year") or album.get("year"))
+    cover = row.get("coverUri") or album.get("coverUri")
+    image = None
+    if isinstance(cover, str) and re.fullmatch(
+        r"avatars[.]yandex[.]net/[A-Za-z0-9_./-]+/%%", cover
+    ):
+        image = "https://" + cover.replace("%%", "600x600")
+    version = row.get("version")
+    if isinstance(version, str) and version.strip():
+        title = f"{title.strip()} ({version.strip()})"
+    return TrackMatch(
+        title=title.strip(),
+        artist=", ".join(names),
+        links={"yandexMusic": url},
+        kind="album" if kind == "album" else "song",
+        thumbnail_url=image,
+        release_year=year if re.fullmatch(r"[0-9]{4}", year) else None,
+        album_title=album.get("title") if isinstance(album.get("title"), str) else None,
+        duration_ms=duration_ms(row.get("durationMs")),
+        track_count=positive_track_count(row.get("trackCount")),
     )
